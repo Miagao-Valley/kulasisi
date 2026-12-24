@@ -33,7 +33,7 @@ export enum Gender {
 export interface User {
   id: number;
   username: string;
-  email: string;
+  email?: string;
   phone_number?: string;
   first_name: string;
   last_name: string;
@@ -49,6 +49,6 @@ export interface User {
   definition_count: number;
   vote_count: number;
   language_proficiencies?: { lang: string; level: LangProficiencyLevel }[];
-  last_login: Date;
+  last_login?: Date;
   date_joined: Date;
 }
