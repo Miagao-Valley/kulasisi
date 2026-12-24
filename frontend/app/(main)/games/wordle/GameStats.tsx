@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogTrigger,
   DialogHeader,
   DialogTitle,
@@ -17,33 +18,36 @@ import { Spinner } from '@/components/ui/spinner';
 import { ChartColumnBigIcon } from 'lucide-react';
 
 interface GameStatsProps {
+  lang: string;
+  wordLength: number;
   className?: string;
 }
 
-export function GameStats({ className = '' }: GameStatsProps) {
+export function GameStats({
+  lang,
+  wordLength,
+  className = '',
+}: GameStatsProps) {
   const auth = useAuth();
   const [gameStats, setGameStats] = useState<WordleGameStats | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     const fetchGameStats = async () => {
       setLoading(true);
-      const { data, error } = await getWordleGameStats();
-      if (error) {
-        setGameStats(null);
-        return;
-      }
-      setGameStats(data || null);
+      const { data, error } = await getWordleGameStats(lang, wordLength);
+      setGameStats(error ? null : data);
       setLoading(false);
     };
 
-    if (auth.isAuthenticated) {
+    if (auth.isAuthenticated && isOpen) {
       fetchGameStats();
     }
-  }, [auth.isAuthenticated]);
+  }, [auth.isAuthenticated, isOpen, lang, wordLength]);
 
   return (
-    <Dialog>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" className={cn(className)}>
           <ChartColumnBigIcon />
@@ -52,6 +56,11 @@ export function GameStats({ className = '' }: GameStatsProps) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Stats</DialogTitle>
+          {auth.isAuthenticated && (
+            <DialogDescription>
+              {wordLength}-letter words in {lang.toUpperCase()}
+            </DialogDescription>
+          )}
         </DialogHeader>
         {!auth.isAuthenticated ? (
           <div className="text-center">Please sign in to view your stats.</div>
