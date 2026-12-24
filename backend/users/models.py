@@ -1,4 +1,6 @@
-from django.db import models
+from uuid import uuid4
+
+from django.db import models, transaction
 from django.contrib.auth.models import AbstractUser
 
 
@@ -63,6 +65,41 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.username
+
+    def close_account(self):
+        """Deletes the user, or anonymizes them if they have contributions."""
+        try:
+            self.delete()
+        except models.ProtectedError:
+            self.anonymize()
+
+    def anonymize(self):
+        """
+        Removes the user's personal details and login, but keeps the account so
+        that their contributions stay in place.
+        """
+        self.username = f"deleted-{uuid4().hex[:12]}"
+        self.email = f"{self.username}@deleted.invalid"
+        self.first_name = "Deleted"
+        self.last_name = "user"
+        self.phone_number = None
+        self.date_of_birth = None
+        self.location = None
+        self.gender = None
+        self.bio = None
+        self.website = None
+        self.last_login = None
+        self.is_active = False
+        self.is_staff = False
+        self.is_superuser = False
+        self.set_unusable_password()
+
+        with transaction.atomic():
+            self.save()
+            self.groups.clear()
+            self.user_permissions.clear()
+            self.language_proficiencies.all().delete()
+            self.wordle_games.all().delete()
 
     class Meta:
         verbose_name = "User"
