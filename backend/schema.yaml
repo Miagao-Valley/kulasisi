@@ -2920,6 +2920,7 @@ components:
         word:
           type: string
           description: The word being defined.
+          pattern: ^[\w\u0300-\u036f\-'\u2019\u02bc ]+$
           maxLength: 64
         lang:
           type: string
@@ -3428,6 +3429,7 @@ components:
         word:
           type: string
           description: The word being defined.
+          pattern: ^[\w\u0300-\u036f\-'\u2019\u02bc ]+$
           maxLength: 64
         lang:
           type: string
@@ -3502,9 +3504,9 @@ components:
           readOnly: true
         word:
           type: string
-          description: The word itself, containing only alphanumeric characters, dashes,
-            underscores, and spaces.
-          pattern: ^[a-zA-Z0-9\-_ ]+$
+          description: The word itself, containing only letters, numbers, dashes,
+            underscores, apostrophes, and spaces.
+          pattern: ^[\w\u0300-\u036f\-'\u2019\u02bc ]+$
           maxLength: 64
         history_user:
           type: string

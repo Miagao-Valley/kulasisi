@@ -1,3 +1,5 @@
+import unicodedata
+
 from django.db import models
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.fields import GenericRelation
@@ -9,11 +11,17 @@ from languages.models import Language
 
 User = get_user_model()
 
-# Restrict words to letters, numbers, dashes, underscores, and spaces
+# Restrict words to letters of any language (with accents), numbers, dashes,
+# underscores, apostrophes, and spaces. Other symbols could break the word's URL.
 word_validator = RegexValidator(
-    regex=r"^[a-zA-Z0-9\-_ ]+$",
-    message="Invalid word. Only alphanumeric characters, dashes, and underscores are allowed.",
+    regex=r"^[\w\u0300-\u036f\-'’ʼ ]+\Z",
+    message="Invalid word. Only letters, numbers, dashes, underscores, apostrophes, and spaces are allowed.",
 )
+
+
+def normalize_word(word: str) -> str:
+    """Gives words that look the same, but are encoded differently, one form."""
+    return unicodedata.normalize("NFC", word)
 
 
 class PartOfSpeech(models.Model):
@@ -52,7 +60,7 @@ class Word(models.Model):
     word = models.CharField(
         max_length=64,
         validators=[word_validator],
-        help_text="The word itself, containing only alphanumeric characters, dashes, underscores, and spaces.",
+        help_text="The word itself, containing only letters, numbers, dashes, underscores, apostrophes, and spaces.",
     )
     lang = models.ForeignKey(
         Language,

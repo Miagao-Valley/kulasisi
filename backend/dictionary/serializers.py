@@ -2,7 +2,7 @@ from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 
-from .models import Word, Definition, PartOfSpeech
+from .models import Word, Definition, PartOfSpeech, normalize_word, word_validator
 from users.models import User
 from languages.models import Language
 from core.entries import EntryListSerializer, EntrySerializerMixin, best_per_language
@@ -27,7 +27,10 @@ class PartOfSpeechSerializer(serializers.ModelSerializer):
 
 class WordSerializer(EntrySerializerMixin, DynamicFieldsSerializer):
     word = serializers.CharField(
-        max_length=64, required=False, help_text="The word being defined."
+        max_length=64,
+        required=False,
+        validators=[word_validator],
+        help_text="The word being defined.",
     )
     lang = serializers.SlugRelatedField(
         queryset=Language.objects.all(),
@@ -93,6 +96,9 @@ class WordSerializer(EntrySerializerMixin, DynamicFieldsSerializer):
                 queryset=definitions.annotate(net_votes=net_votes(Definition)),
             ),
         ]
+
+    def validate_word(self, value):
+        return normalize_word(value)
 
     def get_parts_of_speech(self, obj: Word) -> list[str]:
         return [
