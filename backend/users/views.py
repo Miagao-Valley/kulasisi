@@ -23,7 +23,7 @@ from .serializers import (
 
 
 class ListUserView(generics.ListAPIView):
-    queryset = User.objects.all()
+    queryset = User.objects.filter(is_active=True)
     serializer_class = UserSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     search_fields = ["first_name", "last_name", "username"]
@@ -174,8 +174,4 @@ class DeleteUserView(generics.DestroyAPIView):
         serializer = self.get_serializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
 
-        instance.delete()
-        return Response(
-            {"detail": "User account deleted successfully."},
-            status=status.HTTP_204_NO_CONTENT,
-        )
+        instance.close_account()

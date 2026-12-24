@@ -62,7 +62,8 @@ export function DeleteAccountModal({ username }: Props) {
         <DialogDescription>
           Do you really want to <b>DELETE</b> your account?
           <br />
-          This process cannot be undone.
+          This process cannot be undone. Your contributions will stay, without
+          your personal details.
           <br />
           <br />
           Please type your username and password to confirm.
