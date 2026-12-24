@@ -1,10 +1,10 @@
 'use server';
 
-import { fetchAPI } from '@/lib/utils/fetchAPI';
+import { baseFetchAPI } from '@/lib/utils/fetchAPI';
 import { User } from '@/types/users';
 
 export async function getUser(username: string): Promise<User> {
-  const { data: fetchedData } = await fetchAPI(`/users/${username}/`, {
+  const fetchedData = await baseFetchAPI(`/users/${username}/`, {
     authorized: true,
     cache: 'no-store',
   });

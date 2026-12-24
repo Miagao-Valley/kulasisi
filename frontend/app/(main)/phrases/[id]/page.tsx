@@ -1,6 +1,7 @@
 import React from 'react';
 import { Metadata } from 'next';
 import { getPhrase } from '@/lib/phrases/getPhrase';
+import { orNotFound } from '@/lib/utils/orNotFound';
 import { PhraseCard } from '../PhraseCard';
 import { TranslationsSection } from '../translations/TranslationsSection';
 import {
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedParams = await params;
   const id = Number(resolvedParams.id);
 
-  const phrase = await getPhrase(id);
+  const phrase = await orNotFound(getPhrase(id));
   const truncatedContent =
     phrase.content.length > 50
       ? phrase.content.slice(0, 50) + '...'
@@ -37,7 +38,7 @@ export default async function PhrasePage({ params, searchParams }: Props) {
   const resolvedSearchParams = await searchParams;
   const resolvedSarams = await params;
   const id = Number(resolvedSarams.id);
-  const phrase = await getPhrase(id);
+  const phrase = await orNotFound(getPhrase(id));
 
   return (
     <>

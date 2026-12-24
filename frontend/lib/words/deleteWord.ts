@@ -2,14 +2,22 @@
 
 import { revalidatePath } from 'next/cache';
 import { fetchAPI } from '@/lib/utils/fetchAPI';
-import { redirect } from 'next/navigation';
+import { Result } from '@/lib/utils/try-catch';
 
-export async function deleteWord(lang: string, word: string) {
-  await fetchAPI(`/dictionary/${lang}/${word}/`, {
+export async function deleteWord(
+  lang: string,
+  word: string
+): Promise<Result<unknown, any>> {
+  const result = await fetchAPI(`/dictionary/${lang}/${word}/`, {
     method: 'DELETE',
     authorized: true,
   });
 
+  if (result.error) {
+    return result;
+  }
+
   revalidatePath(`/dictionary/`);
-  redirect(`/dictionary`);
+
+  return result;
 }

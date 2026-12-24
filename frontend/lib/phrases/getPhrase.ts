@@ -1,8 +1,8 @@
-import { fetchAPI } from '@/lib/utils/fetchAPI';
+import { baseFetchAPI } from '@/lib/utils/fetchAPI';
 import { Phrase } from '@/types/phrases';
 
 export async function getPhrase(id: number): Promise<Phrase> {
-  const { data: fetchedData } = await fetchAPI(`/phrases/${id}/`, {
+  const fetchedData = await baseFetchAPI(`/phrases/${id}/`, {
     authorized: true,
     cache: 'no-store',
   });

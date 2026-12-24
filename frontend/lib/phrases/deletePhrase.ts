@@ -1,15 +1,20 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { fetchAPI } from '@/lib/utils/fetchAPI';
+import { Result } from '@/lib/utils/try-catch';
 
-export async function deletePhrase(id: number) {
-  await fetchAPI(`/phrases/${id}/`, {
+export async function deletePhrase(id: number): Promise<Result<unknown, any>> {
+  const result = await fetchAPI(`/phrases/${id}/`, {
     method: 'DELETE',
     authorized: true,
   });
 
+  if (result.error) {
+    return result;
+  }
+
   revalidatePath(`/phrases/`);
-  redirect(`/phrases/`);
+
+  return result;
 }

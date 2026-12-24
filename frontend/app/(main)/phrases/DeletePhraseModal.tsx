@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { deletePhrase } from '@/lib/phrases/deletePhrase';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { toast } from 'sonner';
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export function DeletePhraseModal({ id }: Props) {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
   return (
@@ -38,8 +40,13 @@ export function DeletePhraseModal({ id }: Props) {
             e.preventDefault();
             setIsLoading(true);
             try {
-              await deletePhrase(id);
+              const { error } = await deletePhrase(id);
+              if (error) {
+                toast.error(error.detail ?? 'Failed to delete the phrase');
+                return;
+              }
               toast.success('Phrase deleted');
+              router.push('/phrases/');
             } catch (error) {
               console.error(error);
               toast.error('Failed to delete the phrase');

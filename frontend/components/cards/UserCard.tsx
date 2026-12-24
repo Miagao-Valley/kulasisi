@@ -71,7 +71,7 @@ export function UserHoverCard({ username }: UserHoverCardProps) {
   const handleHover = async (open: boolean) => {
     if (open && !user) {
       setLoading(true);
-      const data = await getUser(username);
+      const data = await getUser(username).catch(() => null);
       setUser(data);
       setLoading(false);
     }

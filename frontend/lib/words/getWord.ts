@@ -1,8 +1,8 @@
-import { fetchAPI } from '@/lib/utils/fetchAPI';
+import { baseFetchAPI } from '@/lib/utils/fetchAPI';
 import { Word } from '@/types/dictionary';
 
 export async function getWord(lang: string, word: string): Promise<Word> {
-  const { data: fetchedData } = await fetchAPI(`/dictionary/${lang}/${word}/`, {
+  const fetchedData = await baseFetchAPI(`/dictionary/${lang}/${word}/`, {
     authorized: true,
     cache: 'no-store',
   });

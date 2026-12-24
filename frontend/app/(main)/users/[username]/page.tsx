@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { Metadata } from 'next';
 import { getUser } from '@/lib/users/getUser';
+import { orNotFound } from '@/lib/utils/orNotFound';
 import { Overview } from './Overview';
 import { StatsTab } from './StatsTab';
 import {
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedParams = await params;
   const { username } = resolvedParams;
 
-  const user = await getUser(username);
+  const user = await orNotFound(getUser(username));
 
   return {
     title: `${user.username} (${user.first_name} ${user.last_name})`,
@@ -48,7 +49,7 @@ export default async function UserPage({ params }: Props) {
   const resolvedParams = await params;
   const { username } = resolvedParams;
 
-  const user = await getUser(username);
+  const user = await orNotFound(getUser(username));
 
   return (
     <>

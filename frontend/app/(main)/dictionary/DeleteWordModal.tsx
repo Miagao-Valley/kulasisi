@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { deleteWord } from '@/lib/words/deleteWord';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { toast } from 'sonner';
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function DeleteWordModal({ lang, word }: Props) {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
   return (
@@ -38,8 +40,13 @@ export function DeleteWordModal({ lang, word }: Props) {
             e.preventDefault();
             setIsLoading(true);
             try {
-              await deleteWord(lang, word);
+              const { error } = await deleteWord(lang, word);
+              if (error) {
+                toast.error(error.detail ?? 'Failed to delete the word');
+                return;
+              }
               toast.success('Word deleted');
+              router.push('/dictionary/');
             } catch (error) {
               console.error(error);
               toast.error('Failed to delete the word');

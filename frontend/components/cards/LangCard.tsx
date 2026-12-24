@@ -63,7 +63,7 @@ export function LangHoverCard({ code }: LangHoverCardProps) {
   const handleHover = async (open: boolean) => {
     if (open && !lang) {
       setLoading(true);
-      const data = await getLang(code);
+      const data = await getLang(code).catch(() => null);
       setLang(data);
       setLoading(false);
     }

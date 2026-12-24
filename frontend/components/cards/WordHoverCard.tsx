@@ -25,7 +25,7 @@ export function WordHoverCard({ lang, word }: Props) {
   const handleHover = async (open: boolean) => {
     if (open && !wordObj) {
       setLoading(true);
-      const data = await getWord(lang, word);
+      const data = await getWord(lang, word).catch(() => null);
       setWordObj(data);
       setLoading(false);
     }
