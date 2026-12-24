@@ -1,9 +1,10 @@
-from collections import OrderedDict
-from django.db.models import Count, Q
+from django.db.models import Prefetch
 from rest_framework import serializers
 from .models import Phrase, Translation, Category
 from users.models import User
 from languages.models import Language
+from core.entries import EntryListSerializer, EntrySerializerMixin, best_per_language
+from utils.subqueries import net_votes
 from .constants import ISO639_3_to_GoogleTranslate
 
 
@@ -18,7 +19,7 @@ class CategorySerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
-class PhraseSerializer(serializers.ModelSerializer):
+class PhraseSerializer(EntrySerializerMixin, serializers.ModelSerializer):
     lang = serializers.SlugRelatedField(
         queryset=Language.objects.all(),
         slug_field="code",
@@ -55,6 +56,7 @@ class PhraseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Phrase
+        list_serializer_class = EntryListSerializer
         fields = [
             "id",
             "content",
@@ -79,50 +81,22 @@ class PhraseSerializer(serializers.ModelSerializer):
             "translation_count": {"read_only": True},
         }
 
-    def get_contributor_reputation(self, obj: Phrase) -> int:
-        return obj.contributor.get_reputation()
-
-    def get_vote_count(self, obj: Phrase) -> int:
-        return obj.votes.filter(value=1).count() - obj.votes.filter(value=-1).count()
-
-    def get_user_vote(self, obj: Phrase) -> int:
-        request = self.context.get("request")
-        if not request or not request.user.is_authenticated:
-            return 0
-
-        vote = obj.votes.filter(user=request.user).first()
-        return vote.value if vote else 0
+    def get_prefetches(self):
+        translations = Translation.objects.select_related("lang").order_by("pk")
+        return [
+            *super().get_prefetches(),
+            "categories",
+            Prefetch(
+                "translations",
+                queryset=translations.annotate(net_votes=net_votes(Translation)),
+            ),
+        ]
 
     def get_best_translations(self, obj: Phrase) -> dict[str, str]:
-        translations = obj.translations.annotate(
-            vote_count=Count("votes", filter=Q(votes__value=1))
-            - Count("votes", filter=Q(votes__value=-1))
-        )
-
-        best_translations = []
-        for l in obj.translations.values("lang__code").distinct():
-            lang_code = l["lang__code"]
-            best_translation = (
-                translations.filter(lang__code=lang_code)
-                .order_by("-vote_count")
-                .first()
-            )
-            if best_translation:
-                best_translations.append(
-                    (
-                        lang_code,
-                        best_translation.content,
-                        best_translation.vote_count,
-                    )
-                )
-
-        best_translations.sort(key=lambda definition: definition[2], reverse=True)
-        return OrderedDict(
-            (lang, description) for lang, description, _ in best_translations
-        )
+        return best_per_language(self.loaded(obj).translations.all(), "content")
 
     def get_translation_count(self, obj: Phrase) -> int:
-        return obj.translations.count()
+        return len(self.loaded(obj).translations.all())
 
     def validate_categories(self, value):
         if len(value) > Phrase.CATEGORY_LIMIT:
@@ -150,7 +124,7 @@ class PhraseHistorySerializer(serializers.ModelSerializer):
         fields = ["history_id", "content", "history_user", "history_date"]
 
 
-class TranslationSerializer(serializers.ModelSerializer):
+class TranslationSerializer(EntrySerializerMixin, serializers.ModelSerializer):
     phrase = serializers.PrimaryKeyRelatedField(
         queryset=Phrase.objects.all(),
         required=False,
@@ -179,6 +153,7 @@ class TranslationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Translation
+        list_serializer_class = EntryListSerializer
         fields = [
             "id",
             "phrase",
@@ -198,20 +173,6 @@ class TranslationSerializer(serializers.ModelSerializer):
             "vote_count": {"read_only": True},
             "user_vote": {"read_only": True},
         }
-
-    def get_contributor_reputation(self, obj: Translation) -> int:
-        return obj.contributor.get_reputation()
-
-    def get_vote_count(self, obj: Translation) -> int:
-        return obj.votes.filter(value=1).count() - obj.votes.filter(value=-1).count()
-
-    def get_user_vote(self, obj: Phrase) -> int:
-        request = self.context.get("request")
-        if not request or not request.user.is_authenticated:
-            return 0
-
-        vote = obj.votes.filter(user=request.user).first()
-        return vote.value if vote else 0
 
     def validate(self, attrs):
         phrase = attrs.get("phrase")

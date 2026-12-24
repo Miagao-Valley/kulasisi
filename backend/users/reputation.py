@@ -1,20 +1,9 @@
-from django.db.models import Case, Count, IntegerField, OuterRef, Subquery, Sum, When
-from django.db.models.functions import Coalesce
+from django.db.models import Case, IntegerField, Sum, When
+
+from utils.subqueries import related_total
 
 UPVOTE_POINT = 10
 DOWNVOTE_POINT = -2
-
-
-def _per_contributor(model, aggregate):
-    """Aggregates a contributor's entries in a subquery, so that joins don't multiply."""
-    totals = (
-        model.objects.filter(contributor=OuterRef("pk"))
-        .order_by()
-        .values("contributor")
-        .annotate(total=aggregate)
-        .values("total")
-    )
-    return Coalesce(Subquery(totals, output_field=IntegerField()), 0)
 
 
 def reputation_expression():
@@ -35,8 +24,19 @@ def reputation_expression():
         )
     )
 
-    reputation = _per_contributor(Phrase, Count("pk"))
-    reputation += _per_contributor(Translation, Count("pk"))
+    reputation = related_total(Phrase.objects.all(), "contributor")
+    reputation += related_total(Translation.objects.all(), "contributor")
     for model in (Phrase, Translation, Word, Definition):
-        reputation += _per_contributor(model, vote_points)
+        reputation += related_total(model.objects.all(), "contributor", vote_points)
     return reputation
+
+
+def get_reputations(user_ids):
+    """Maps each user ID to the user's reputation."""
+    from .models import User
+
+    return dict(
+        User.objects.filter(pk__in=user_ids)
+        .annotate(reputation=reputation_expression())
+        .values_list("pk", "reputation")
+    )

@@ -1,12 +1,12 @@
 from django.shortcuts import get_object_or_404
-from django.db.models import Sum, Case, When, Value, IntegerField
-from django.db.models.functions import Coalesce, Length
+from django.db.models.functions import Length
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import generics
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 
+from utils.subqueries import net_votes
 from core.permissions import IsContributorOrReadOnly, IsStaffOrReadOnly
 from .models import Word, Definition, PartOfSpeech
 from languages.models import Language
@@ -35,19 +35,11 @@ class ListCreateWordView(generics.ListCreateAPIView):
         # Annotate word length and vote count
         queryset = queryset.annotate(
             word_len=Length("word"),
-            vote_count=Coalesce(
-                Sum(
-                    Case(
-                        When(votes__value=1, then=Value(1)),
-                        When(votes__value=-1, then=Value(-1)),
-                        When(votes__value=0, then=Value(0)),
-                        default=Value(0),
-                        output_field=IntegerField(),
-                    )
-                ),
-                Value(0),
-            ),
+            vote_count=net_votes(Word),
         )
+
+        # Filtering by part of speech can match a word several times
+        queryset = queryset.distinct()
 
         # Filter by word length
         length = self.request.GET.get("len")
@@ -137,18 +129,7 @@ class ListCreateDefinitionView(generics.ListCreateAPIView):
 
         # Annotate each definition with vote count.
         queryset = queryset.annotate(
-            vote_count=Coalesce(
-                Sum(
-                    Case(
-                        When(votes__value=1, then=Value(1)),
-                        When(votes__value=-1, then=Value(-1)),
-                        When(votes__value=0, then=Value(0)),
-                        default=Value(0),
-                        output_field=IntegerField(),
-                    )
-                ),
-                Value(0),
-            ),
+            vote_count=net_votes(Definition),
         )
         return queryset
 

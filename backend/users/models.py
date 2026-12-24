@@ -1,7 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
-from .reputation import reputation_expression
+from .reputation import get_reputations
 
 
 class User(AbstractUser):
@@ -54,12 +54,7 @@ class User(AbstractUser):
 
     def get_reputation(self):
         """Calculates the user's reputation based on their contributions and votes."""
-        return (
-            User.objects.filter(pk=self.pk)
-            .annotate(reputation=reputation_expression())
-            .values_list("reputation", flat=True)
-            .first()
-        )
+        return get_reputations([self.pk])[self.pk]
 
     def __str__(self):
         return self.username
