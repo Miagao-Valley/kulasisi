@@ -1,5 +1,14 @@
 import json
-from dictionary.models import Word, Definition, PartOfSpeech
+
+from django.core.exceptions import ValidationError
+
+from dictionary.models import (
+    Definition,
+    PartOfSpeech,
+    Word,
+    normalize_word,
+    word_validator,
+)
 from languages.models import Language
 from users.models import User
 
@@ -20,11 +29,18 @@ def process_dictionary_json(data: str, contributor: User):
     added_entries, skipped_entries = 0, 0
 
     for i, entry in enumerate(entries, start=1):
-        word_text = entry.get("word", "").strip()
+        word_text = normalize_word(entry.get("word", "").strip())
         print(f"Processing word {i}/{total_entries}: '{word_text}'")
 
         if not word_text:
             print(f"Error: Word empty. Skipping word.")
+            skipped_entries += 1
+            continue
+
+        try:
+            word_validator(word_text)
+        except ValidationError as e:
+            print(f"Error: {e.message} Skipping word.")
             skipped_entries += 1
             continue
 
@@ -118,7 +134,7 @@ def process_dictionary_json(data: str, contributor: User):
             antonym_words = []
 
             for synonym_text in synonyms:
-                synonym_text = synonym_text.strip()
+                synonym_text = normalize_word(synonym_text.strip())
                 try:
                     synonym_word = Word.objects.get(word=synonym_text, lang=word_lang)
                     synonym_words.append(synonym_word)
@@ -129,7 +145,7 @@ def process_dictionary_json(data: str, contributor: User):
                     continue
 
             for antonym_text in antonyms:
-                antonym_text = antonym_text.strip()
+                antonym_text = normalize_word(antonym_text.strip())
                 try:
                     antonym_word = Word.objects.get(word=antonym_text, lang=word_lang)
                     antonym_words.append(antonym_word)
