@@ -1,8 +1,6 @@
 import asyncio
 from urllib.parse import quote
 from django.shortcuts import get_object_or_404
-from django.db.models import Count, Sum, Case, When, Value, IntegerField
-from django.db.models.functions import Coalesce
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
 from rest_framework import generics
@@ -11,6 +9,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from googletrans import Translator
 
+from utils.subqueries import net_votes
 from core.permissions import IsContributorOrReadOnly, IsStaffOrReadOnly
 from .models import Phrase, Translation, Category
 from .serializers import (
@@ -42,21 +41,9 @@ class ListCreatePhraseView(generics.ListCreateAPIView):
     def get_queryset(self):
         queryset = super().get_queryset()
 
-        # Annotate each phrase with vote count and translation count.
+        # Annotate each phrase with vote count.
         queryset = queryset.annotate(
-            vote_count=Coalesce(
-                Sum(
-                    Case(
-                        When(votes__value=1, then=Value(1)),
-                        When(votes__value=-1, then=Value(-1)),
-                        When(votes__value=0, then=Value(0)),
-                        default=Value(0),
-                        output_field=IntegerField(),
-                    )
-                ),
-                Value(0),
-            ),
-            translation_count=Count("translations"),
+            vote_count=net_votes(Phrase),
         )
 
         return queryset
@@ -99,18 +86,7 @@ class ListCreateTranslationsView(generics.ListCreateAPIView):
 
         # Annotate each translation with vote count.
         queryset = queryset.annotate(
-            vote_count=Coalesce(
-                Sum(
-                    Case(
-                        When(votes__value=1, then=Value(1)),
-                        When(votes__value=-1, then=Value(-1)),
-                        When(votes__value=0, then=Value(0)),
-                        default=Value(0),
-                        output_field=IntegerField(),
-                    )
-                ),
-                Value(0),
-            ),
+            vote_count=net_votes(Translation),
         )
 
         return queryset

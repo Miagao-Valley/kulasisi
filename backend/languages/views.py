@@ -1,12 +1,34 @@
-from django.db.models import Count, Avg, Case, When, Value, IntegerField, FloatField
-from django.db.models.functions import Coalesce
+from django.db.models import Avg, FloatField
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import generics
 from rest_framework.filters import SearchFilter, OrderingFilter
 
+from dictionary.models import Definition, Word
+from phrases.models import Phrase, Translation
+from utils.subqueries import related_total
 
-from .models import Language
+from .models import Language, LanguageProficiency
 from .serializers import LanguageSerializer
+
+
+def languages_with_stats():
+    proficiencies = LanguageProficiency.objects.all()
+    return Language.objects.annotate(
+        user_count=related_total(proficiencies, "lang"),
+        avg_proficiency=related_total(
+            proficiencies, "lang", Avg("level"), FloatField()
+        ),
+        phrase_count=related_total(Phrase.objects.all(), "lang"),
+        translation_count=related_total(Translation.objects.all(), "lang"),
+        word_count=related_total(Word.objects.all(), "lang"),
+        definition_count=related_total(Definition.objects.all(), "lang"),
+        **{
+            f"level_{level}_count": related_total(
+                proficiencies.filter(level=level), "lang"
+            )
+            for level, _ in LanguageProficiency.PROFICIENCY_CHOICES
+        },
+    )
 
 
 class ListLanguageView(generics.ListAPIView):
@@ -26,36 +48,13 @@ class ListLanguageView(generics.ListAPIView):
     ordering = ["code"]
 
     def get_queryset(self):
-        queryset = super().get_queryset()
-
-        # Annotate each language with language proficiencies and entry counts.
-        queryset = queryset.annotate(
-            user_count=Count("proficiencies"),
-            avg_proficiency=Coalesce(
-                Avg(
-                    Case(
-                        When(proficiencies__level=1, then=Value(1)),
-                        When(proficiencies__level=2, then=Value(2)),
-                        When(proficiencies__level=3, then=Value(3)),
-                        When(proficiencies__level=4, then=Value(4)),
-                        When(proficiencies__level=5, then=Value(5)),
-                        default=Value(0),
-                        output_field=IntegerField(),
-                    )
-                ),
-                Value(0),
-                output_field=FloatField(),
-            ),
-            phrase_count=Count("phrases"),
-            translation_count=Count("translations"),
-            word_count=Count("words"),
-            definition_count=Count("definitions"),
-        )
-
-        return queryset
+        return languages_with_stats()
 
 
 class RetrieveLanguageView(generics.RetrieveAPIView):
     queryset = Language.objects.all()
     serializer_class = LanguageSerializer
     lookup_field = "code"
+
+    def get_queryset(self):
+        return languages_with_stats()

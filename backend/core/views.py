@@ -1,7 +1,6 @@
 from drf_spectacular.utils import extend_schema, PolymorphicProxySerializer
 from django.shortcuts import get_object_or_404
-from django.db.models import Q, Value, Sum
-from django.db.models.functions import Coalesce
+from django.db.models import Case, FloatField, Value, When
 from rest_framework.generics import GenericAPIView, ListCreateAPIView
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 
@@ -13,6 +12,7 @@ from phrases.serializers import PhraseSerializer
 from dictionary.serializers import WordSerializer
 from core.pagination import CustomPagination
 from utils.ranking import hot_score
+from utils.subqueries import net_votes
 
 
 @extend_schema(
@@ -31,85 +31,57 @@ class HomeFeedView(GenericAPIView):
     # Override to prevent queryset requirement.
     queryset = Phrase.objects.none()
 
+    LANGUAGE_BOOST = 1.1
+
     def get(self, request):
-        user = request.user
+        feed = self.rank(Phrase, "phrase").union(self.rank(Word, "word"), all=True)
 
-        # Build a proficiency lookup if the user is authenticated.
-        user_lang_proficiencies = (
-            {lang.lang.code: lang.level for lang in user.language_proficiencies.all()}
-            if user.is_authenticated
-            else {}
-        )
-
-        # Annotate phrases and words with vote sums and a content type.
-        phrases = Phrase.objects.annotate(
-            upvotes=Coalesce(Sum("votes__value", filter=Q(votes__value=1)), 0),
-            downvotes=Coalesce(Sum("votes__value", filter=Q(votes__value=-1)), 0),
-            content_type=Value("phrase"),
-        ).values(
-            "id", "content_type", "lang__code", "upvotes", "downvotes", "created_at"
-        )
-
-        words = Word.objects.annotate(
-            upvotes=Coalesce(Sum("votes__value", filter=Q(votes__value=1)), 0),
-            downvotes=Coalesce(Sum("votes__value", filter=Q(votes__value=-1)), 0),
-            content_type=Value("word"),
-        ).values(
-            "id", "content_type", "lang__code", "upvotes", "downvotes", "created_at"
-        )
-
-        # Combine querysets and sort by hot score with a language boost.
-        combined_queryset = list(phrases.union(words))
-
-        def hot_sort_key(item):
-            upvotes = item.get("upvotes") or 0
-            downvotes = item.get("downvotes") or 0
-            base_score = hot_score(upvotes, downvotes, item["created_at"])
-
-            LANGUAGE_BOOST = 1.1
-            boost = (
-                LANGUAGE_BOOST + (user_lang_proficiencies[item["lang__code"]] / 10_000)
-                if item["lang__code"] in user_lang_proficiencies
-                else 1
-            )
-
-            return round(base_score * boost, 2)
-
-        combined_queryset.sort(key=hot_sort_key, reverse=True)
-
-        # Paginate the sorted results.
         paginator = CustomPagination()
-        paginated_queryset = paginator.paginate_queryset(
-            combined_queryset, request, view=self
+        page = paginator.paginate_queryset(
+            feed.order_by("-score", "entry_type", "-pk"), request, view=self
         )
 
-        # Bulk fetch model instances.
-        phrase_ids = [
-            item["id"]
-            for item in paginated_queryset
-            if item["content_type"] == "phrase"
-        ]
-        word_ids = [
-            item["id"] for item in paginated_queryset if item["content_type"] == "word"
-        ]
+        entries = {
+            **self.serialize(PhraseSerializer, Phrase, "phrase", page),
+            **self.serialize(WordSerializer, Word, "word", page),
+        }
+        keys = [(item["entry_type"], item["pk"]) for item in page]
+        return paginator.get_paginated_response(
+            [entries[key] for key in keys if key in entries]
+        )
 
-        phrases_dict = {p.id: p for p in Phrase.objects.filter(id__in=phrase_ids)}
-        words_dict = {w.id: w for w in Word.objects.filter(id__in=word_ids)}
+    def rank(self, model, entry_type):
+        """Scores entries by hotness, with a boost for the user's languages."""
+        user = self.request.user
+        proficiencies = (
+            user.language_proficiencies.all() if user.is_authenticated else []
+        )
+        boost = Case(
+            *[
+                When(lang=p.lang_id, then=Value(self.LANGUAGE_BOOST + p.level / 10_000))
+                for p in proficiencies
+            ],
+            default=Value(1.0),
+            output_field=FloatField(),
+        )
+        return (
+            model.objects.annotate(
+                votes_total=net_votes(model),
+                entry_type=Value(entry_type),
+                score=hot_score("votes_total", "created_at") * boost,
+            )
+            .order_by()
+            .values("pk", "entry_type", "score")
+        )
 
-        # Serialize each item based on its content type.
-        serialized_data = []
-        for item in paginated_queryset:
-            if item["content_type"] == "phrase":
-                serializer = PhraseSerializer(
-                    phrases_dict.get(item["id"]), context={"request": request}
-                )
-            elif item["content_type"] == "word":
-                serializer = WordSerializer(
-                    words_dict.get(item["id"]), context={"request": request}
-                )
-            serialized_data.append(serializer.data)
-
-        return paginator.get_paginated_response(serialized_data)
+    def serialize(self, serializer_class, model, entry_type, page):
+        ids = [item["pk"] for item in page if item["entry_type"] == entry_type]
+        serializer = serializer_class(
+            model.objects.filter(pk__in=ids),
+            many=True,
+            context=self.get_serializer_context(),
+        )
+        return {(entry_type, data["id"]): data for data in serializer.data}
 
 
 class ListCreateVoteView(ListCreateAPIView):

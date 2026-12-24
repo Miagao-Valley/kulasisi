@@ -4,6 +4,7 @@ from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import User
+from .stats import user_stats
 from languages.models import LanguageProficiency
 from languages.serializers import LanguageProficiencySerializer
 
@@ -77,23 +78,30 @@ class UserSerializer(serializers.ModelSerializer):
             fields["password"].required = False
         return fields
 
+    def get_stat(self, obj, name) -> int:
+        if not hasattr(obj, name):
+            stats = User.objects.filter(pk=obj.pk).annotate(**user_stats())
+            for key, value in stats.values(*user_stats()).get().items():
+                setattr(obj, key, value)
+        return getattr(obj, name)
+
     def get_reputation(self, obj: User) -> int:
-        return obj.get_reputation()
+        return self.get_stat(obj, "reputation")
 
     def get_phrase_count(self, obj: User) -> int:
-        return obj.phrases.count()
+        return self.get_stat(obj, "phrase_count")
 
     def get_translation_count(self, obj: User) -> int:
-        return obj.translations.count()
+        return self.get_stat(obj, "translation_count")
 
     def get_word_count(self, obj: User) -> int:
-        return obj.words.count()
+        return self.get_stat(obj, "word_count")
 
     def get_definition_count(self, obj: User) -> int:
-        return obj.definitions.count()
+        return self.get_stat(obj, "definition_count")
 
     def get_vote_count(self, obj: User) -> int:
-        return obj.votes.count()
+        return self.get_stat(obj, "vote_count")
 
     def validate_password(self, value):
         if self.instance is not None:

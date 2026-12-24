@@ -38,26 +38,25 @@ class LanguageSerializer(serializers.ModelSerializer):
         ]
 
     def get_user_count(self, obj: Language) -> int:
-        return obj.proficiencies.count()
+        return obj.user_count
 
     def get_phrase_count(self, obj: Language) -> int:
-        return obj.phrases.count()
+        return obj.phrase_count
 
     def get_translation_count(self, obj: Language) -> int:
-        return obj.translations.count()
+        return obj.translation_count
 
     def get_word_count(self, obj: Language) -> int:
-        return obj.words.count()
+        return obj.word_count
 
     def get_definition_count(self, obj: Language) -> int:
-        return obj.definitions.count()
+        return obj.definition_count
 
     def get_users_by_proficiency(self, obj: Language) -> dict[str, int]:
-        users_by_level = {}
-        for level in [1, 2, 3, 4, 5]:
-            users_by_level[level] = obj.proficiencies.filter(level=level).count()
-
-        return users_by_level
+        return {
+            level: getattr(obj, f"level_{level}_count")
+            for level, _ in LanguageProficiency.PROFICIENCY_CHOICES
+        }
 
 
 class LanguageProficiencySerializer(serializers.ModelSerializer):
