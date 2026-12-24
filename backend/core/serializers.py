@@ -1,12 +1,9 @@
 from django.contrib.contenttypes.models import ContentType
-from django.shortcuts import get_object_or_404
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 
 from .models import Vote
 from users.models import User
-from phrases.models import Phrase, Translation
-from dictionary.models import Word, Definition
-from languages.models import Language
 
 
 class VoteSerializer(serializers.ModelSerializer):
@@ -32,31 +29,17 @@ class VoteSerializer(serializers.ModelSerializer):
         """
         user = self.context["request"].user
         value = validated_data.get("value")
-        view_kwargs = self.context["view"].kwargs
+        view = self.context["view"]
+        target = view.get_target_object(view.kwargs)
 
-        # Determine the target model and object ID based on the view parameters
-        if "phrase_pk" in view_kwargs:
-            target_model = Phrase
-            object_id = view_kwargs["phrase_pk"]
-        elif "translation_pk" in view_kwargs:
-            target_model = Translation
-            object_id = view_kwargs["translation_pk"]
-        elif "word" in view_kwargs and "lang" in view_kwargs:
-            lang = get_object_or_404(Language, code=view_kwargs["lang"])
-            word = get_object_or_404(Word, lang=lang, word=view_kwargs["word"])
-            target_model = Word
-            object_id = word.pk
-        elif "definition_pk" in view_kwargs:
-            target_model = Definition
-            object_id = view_kwargs["definition_pk"]
-        else:
-            raise serializers.ValidationError("Invalid target for voting.")
+        if target.contributor == user:
+            raise PermissionDenied("You cannot vote on your own entries.")
 
         # Create or update the vote record
         vote, created = Vote.objects.get_or_create(
             user=user,
-            content_type=ContentType.objects.get_for_model(target_model),
-            object_id=object_id,
+            content_type=ContentType.objects.get_for_model(target),
+            object_id=target.pk,
             defaults={"value": value},
         )
 
