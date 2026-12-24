@@ -3,9 +3,7 @@
 import 'server-only';
 
 import { cookies } from 'next/headers';
-
-const tokenName = 'auth-token';
-const tokenRefreshName = 'auth-refresh-token';
+import { tokenName, tokenRefreshName } from './tokenCookies';
 
 export async function getToken(
   type: string = 'access'

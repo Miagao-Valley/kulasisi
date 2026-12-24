@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuth } from './lib/auth/getAuth';
+import { refreshSession } from './lib/tokens/refreshSession';
 
 const protectedRoutes: string[] = ['/settings'];
 const restrictedRoutes: string[] = ['/login', '/register'];
@@ -13,15 +13,22 @@ export default async function middleware(req: NextRequest) {
   const isProtectedRoute = protectedRoutes.includes(path);
   const isRestrictedRoute = restrictedRoutes.includes(path);
 
-  const { isAuthenticated } = await getAuth();
+  const { isAuthenticated, saveSession } = await refreshSession(req);
 
   if (isProtectedRoute && !isAuthenticated) {
-    return NextResponse.redirect(new URL(`/register/`, req.nextUrl));
+    return saveSession(
+      NextResponse.redirect(new URL(`/register/`, req.nextUrl))
+    );
   }
 
   if (isRestrictedRoute && isAuthenticated) {
-    return NextResponse.redirect(new URL(`/`, req.nextUrl));
+    return saveSession(NextResponse.redirect(new URL(`/`, req.nextUrl)));
   }
 
-  return NextResponse.next();
+  return saveSession(NextResponse.next({ request: { headers: req.headers } }));
 }
+
+export const config = {
+  // Skip static files, which don't need a session
+  matcher: ['/((?!_next/static|_next/image|.*\\.[a-z0-9]+$).*)'],
+};

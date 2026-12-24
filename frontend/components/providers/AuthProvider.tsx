@@ -37,19 +37,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateAuth = useCallback(async () => {
     const authData = await getAuth();
     if (typeof authData?.isAuthenticated === 'boolean' && authData?.username) {
-      setIsAuthenticated(authData.isAuthenticated);
-      const userData = await getUser(authData?.username);
+      const userData = await getUser(authData.username).catch(() => null);
+      // If the user can't be loaded, keep the current state. The session is valid.
       if (userData) {
+        setIsAuthenticated(true);
         setUser(userData);
-        return;
       }
+      return;
     }
 
     setIsAuthenticated(false);
     setUser(null);
   }, []);
 
-  // Initialize the auth state from localStorage if available, otherwise fetch it
+  // Show the auth state from localStorage if available, then check it with the server
   useEffect(() => {
     const storedAuth = localStorage.getItem(AUTH_DATA_KEY);
     if (storedAuth) {
@@ -59,15 +60,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setIsAuthenticated(parsedAuth.isAuthenticated);
           setUser(parsedAuth.user);
           setIsLoading(false);
-          return;
         }
       } catch (error) {
         console.error('Error parsing stored auth data:', error);
       }
     }
 
-    updateAuth();
-    setIsLoading(false);
+    updateAuth()
+      .catch((error) => console.error('Error updating auth data:', error))
+      .finally(() => setIsLoading(false));
   }, [updateAuth]);
 
   // Persist the auth state to localStorage whenever it changes
