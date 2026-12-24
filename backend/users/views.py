@@ -1,6 +1,6 @@
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import update_session_auth_hash
-from django.db.models import Count, Avg, Q
+from django.db.models import Count, Avg
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
 from rest_framework.response import Response
@@ -10,6 +10,7 @@ from rest_framework import generics
 from rest_framework.filters import SearchFilter, OrderingFilter
 
 from .models import User
+from .reputation import reputation_expression
 from .serializers import (
     UserSerializer,
     ChangeEmailSerializer,
@@ -43,11 +44,8 @@ class ListUserView(generics.ListAPIView):
         queryset = super().get_queryset()
 
         # Annotate each language with reputations, language proficiencies, entry counts, and vote count.
-        base_points = Count("phrases") + Count("translations")
-        upvotes = Count("votes", filter=Q(votes__value=1)) * 10
-        downvotes = Count("votes", filter=Q(votes__value=-1)) * -2
         queryset = queryset.annotate(
-            reputation=base_points + upvotes + downvotes,
+            reputation=reputation_expression(),
             num_languages=Count("language_proficiencies"),
             avg_proficiency=Avg("language_proficiencies__level"),
             phrase_count=Count("phrases"),
