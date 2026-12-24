@@ -67,6 +67,13 @@ class UserSerializer(serializers.ModelSerializer):
             "location": {"required": True},
         }
 
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.instance is not None:
+            # Only required on registration.
+            fields["password"].required = False
+        return fields
+
     def get_reputation(self, obj: User) -> int:
         return obj.get_reputation()
 
@@ -84,6 +91,13 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_vote_count(self, obj: User) -> int:
         return obj.votes.count()
+
+    def validate_password(self, value):
+        if self.instance is not None:
+            raise serializers.ValidationError(
+                "Use the change-password endpoint to change your password."
+            )
+        return value
 
     def validate(self, data):
         language_proficiencies_data = data.pop("language_proficiencies", [])
