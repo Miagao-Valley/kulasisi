@@ -9,6 +9,9 @@ from languages.serializers import LanguageProficiencySerializer
 
 
 class UserSerializer(serializers.ModelSerializer):
+    # Only shown to the user they belong to.
+    PRIVATE_FIELDS = ["email", "phone_number", "date_of_birth", "last_login"]
+
     language_proficiencies = LanguageProficiencySerializer(
         many=True, required=False, help_text="Language proficiencies for the user."
     )
@@ -148,6 +151,14 @@ class UserSerializer(serializers.ModelSerializer):
                         )
 
         return instance
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if not request or request.user != instance:
+            for field in self.PRIVATE_FIELDS:
+                data.pop(field, None)
+        return data
 
 
 class ChangeEmailSerializer(serializers.Serializer):
