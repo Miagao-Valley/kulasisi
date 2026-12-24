@@ -30,7 +30,7 @@ export default async function WordlePage({ searchParams }: Props) {
             <LangSelectWrapper currentSelectedLang={lang} />
           </div>
           <div className="flex gap-1">
-            <GameStats />
+            <GameStats lang={lang} wordLength={wordLength} />
           </div>
         </div>
       </div>

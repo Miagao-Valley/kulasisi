@@ -796,6 +796,18 @@ paths:
   /games/wordle/stats/:
     get:
       operationId: games_wordle_stats_retrieve
+      parameters:
+      - in: query
+        name: lang
+        schema:
+          type: string
+          minLength: 1
+        description: Only count games in this language.
+      - in: query
+        name: word_length
+        schema:
+          type: integer
+        description: Only count games with words of this length.
       tags:
       - games
       security:

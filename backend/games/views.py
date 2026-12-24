@@ -1,5 +1,6 @@
 from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
@@ -14,6 +15,7 @@ from .serializers import (
     WordleGameSerializer,
     WordleGuessSerializer,
     WordleGameStatsSerializer,
+    WordleGameStatsQuerySerializer,
 )
 
 User = get_user_model()
@@ -86,14 +88,16 @@ class WordleGameStatsView(GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = WordleGameStatsSerializer
 
+    @extend_schema(parameters=[WordleGameStatsQuerySerializer])
     def get(self, request):
-        lang_code = request.query_params.get("lang")
-        word_length = int(request.query_params.get("len", 0))
+        query = WordleGameStatsQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        lang_code = query.validated_data.get("lang")
+        word_length = query.validated_data.get("word_length")
 
         games = WordleGame.objects.filter(player=request.user)
 
         if lang_code:
-
             games = games.filter(lang__code=lang_code)
 
         if word_length:

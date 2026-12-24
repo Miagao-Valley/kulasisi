@@ -42,3 +42,12 @@ class WordleGameStatsSerializer(serializers.Serializer):
     games_won = serializers.IntegerField()
     games_lost = serializers.IntegerField()
     win_rate = serializers.FloatField()
+
+
+class WordleGameStatsQuerySerializer(serializers.Serializer):
+    lang = serializers.CharField(
+        required=False, help_text="Only count games in this language."
+    )
+    word_length = serializers.IntegerField(
+        required=False, help_text="Only count games with words of this length."
+    )
