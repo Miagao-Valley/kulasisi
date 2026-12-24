@@ -11,6 +11,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from googletrans import Translator
 
+from core.permissions import IsContributorOrReadOnly, IsStaffOrReadOnly
 from .models import Phrase, Translation, Category
 from .serializers import (
     PhraseSerializer,
@@ -70,7 +71,7 @@ class ListCreatePhraseView(generics.ListCreateAPIView):
 class RetrieveUpdateDestroyPhraseView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Phrase.objects.all()
     serializer_class = PhraseSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticatedOrReadOnly, IsContributorOrReadOnly]
     lookup_url_kwarg = "phrase_pk"
 
 
@@ -125,7 +126,7 @@ class ListCreateTranslationsView(generics.ListCreateAPIView):
 class RetrieveUpdateDestroyTranslationsView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Translation.objects.all()
     serializer_class = TranslationSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticatedOrReadOnly, IsContributorOrReadOnly]
     lookup_url_kwarg = "translation_pk"
 
 
@@ -143,7 +144,7 @@ class ListTranslationHistoryView(generics.ListAPIView):
 class ListCreateCategoryView(generics.ListCreateAPIView):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     search_fields = ["name", "description"]
     ordering_fields = ["name"]
@@ -154,7 +155,7 @@ class ListCreateCategoryView(generics.ListCreateAPIView):
 class RetrieveUpdateDestroyCategoryView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
     lookup_field = "name"
 
 

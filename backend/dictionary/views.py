@@ -7,6 +7,7 @@ from rest_framework import generics
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 
+from core.permissions import IsContributorOrReadOnly, IsStaffOrReadOnly
 from .models import Word, Definition, PartOfSpeech
 from languages.models import Language
 from .serializers import (
@@ -89,12 +90,13 @@ class ListCreateWordView(generics.ListCreateAPIView):
 
 class RetrieveUpdateDestroyWordView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = WordSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticatedOrReadOnly, IsContributorOrReadOnly]
     lookup_field = "word"
 
     def get_object(self):
         lang = get_object_or_404(Language, code=self.kwargs.get("lang"))
         word = get_object_or_404(Word, lang=lang, word=self.kwargs.get("word"))
+        self.check_object_permissions(self.request, word)
         return word
 
 
@@ -162,7 +164,7 @@ class ListCreateDefinitionView(generics.ListCreateAPIView):
 class RetrieveUpdateDestroyDefinitionView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Definition.objects.all()
     serializer_class = DefinitionSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticatedOrReadOnly, IsContributorOrReadOnly]
     lookup_url_kwarg = "definition_pk"
 
 
@@ -178,7 +180,7 @@ class ListDefinitionHistoryView(generics.ListAPIView):
 class ListCreatePartOfSpeechView(generics.ListCreateAPIView):
     queryset = PartOfSpeech.objects.all()
     serializer_class = PartOfSpeechSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     search_fields = ["abbr", "name", "description"]
     ordering_fields = ["abbr", "name"]
@@ -189,5 +191,5 @@ class ListCreatePartOfSpeechView(generics.ListCreateAPIView):
 class RetrieveUpdateDestroyPartOfSpeechView(generics.RetrieveUpdateDestroyAPIView):
     queryset = PartOfSpeech.objects.all()
     serializer_class = PartOfSpeechSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsStaffOrReadOnly]
     lookup_field = "abbr"

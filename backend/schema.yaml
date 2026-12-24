@@ -602,7 +602,6 @@ paths:
       - dictionary
       security:
       - jwtAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -650,7 +649,6 @@ paths:
       - dictionary
       security:
       - jwtAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -1151,7 +1149,6 @@ paths:
       - phrases
       security:
       - jwtAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -1199,7 +1196,6 @@ paths:
       - phrases
       security:
       - jwtAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -2022,6 +2018,7 @@ components:
         contributor:
           type: string
           description: The username of the contributor.
+          readOnly: true
         contributor_reputation:
           type: integer
           readOnly: true
@@ -2075,6 +2072,7 @@ components:
           description: The user's vote for the definition.
       required:
       - antonyms
+      - contributor
       - contributor_reputation
       - created_at
       - description
@@ -2615,6 +2613,7 @@ components:
         contributor:
           type: string
           description: The username of the contributor.
+          readOnly: true
         contributor_reputation:
           type: integer
           readOnly: true
@@ -2698,6 +2697,7 @@ components:
         contributor:
           type: string
           description: The contributor's username.
+          readOnly: true
         contributor_reputation:
           type: integer
           readOnly: true
@@ -2768,6 +2768,7 @@ components:
         contributor:
           type: string
           description: The contributor's username.
+          readOnly: true
         contributor_reputation:
           type: integer
           readOnly: true
@@ -2926,6 +2927,7 @@ components:
         contributor:
           type: string
           description: The username of the contributor.
+          readOnly: true
         contributor_reputation:
           type: integer
           readOnly: true
@@ -2989,6 +2991,7 @@ components:
         contributor:
           type: string
           description: The contributor's username.
+          readOnly: true
         contributor_reputation:
           type: integer
           readOnly: true
@@ -3043,6 +3046,7 @@ components:
       required:
       - best_translations
       - content
+      - contributor
       - contributor_reputation
       - created_at
       - id
@@ -3197,6 +3201,7 @@ components:
         contributor:
           type: string
           description: The contributor's username.
+          readOnly: true
         contributor_reputation:
           type: integer
           readOnly: true
@@ -3230,6 +3235,7 @@ components:
           description: The user's vote for the translation.
       required:
       - content
+      - contributor
       - contributor_reputation
       - created_at
       - id
@@ -3429,6 +3435,7 @@ components:
         contributor:
           type: string
           description: The username of the contributor.
+          readOnly: true
         contributor_reputation:
           type: integer
           readOnly: true
@@ -3478,6 +3485,7 @@ components:
           description: Total number of definitions.
       required:
       - best_definitions
+      - contributor
       - contributor_reputation
       - created_at
       - definition_count
