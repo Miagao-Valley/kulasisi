@@ -30,11 +30,6 @@ services:
       - DEBUG=True
       - SECRET_KEY=very-insecure-dev-key-change-in-production
       - DATABASE_URL=postgresql://kulasisi:kulasisi123@db:5432/kulasisi
-      - DB_NAME=kulasisi
-      - DB_USER=kulasisi
-      - DB_PASSWORD=kulasisi123
-      - DB_HOST=db
-      - DB_PORT=5432
     depends_on:
       db:
         condition: service_healthy
@@ -54,7 +49,10 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=development
-      - NEXT_PUBLIC_API_BASE_URL=http://kulasisi-backend:8000
+      - NEXT_PUBLIC_BASE_URL=http://localhost:3000
+      # The browser and the Next.js server reach the backend differently
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+      - API_INTERNAL_BASE_URL=http://kulasisi-backend:8000
       - SECRET_KEY=very-insecure-dev-key-change-in-production
     depends_on:
       - backend

@@ -36,12 +36,23 @@ export async function fetchAPI(
   return { data, error: details };
 }
 
+/**
+ * Returns the address of the API. The server can have its own address for it, e.g.
+ * in Docker, where the browser can't reach the backend by its container name.
+ */
+function getBaseURL() {
+  const publicURL = process.env.NEXT_PUBLIC_API_BASE_URL;
+  return typeof window === 'undefined'
+    ? process.env.API_INTERNAL_BASE_URL || publicURL
+    : publicURL;
+}
+
 export async function baseFetchAPI(
   path: string,
   options: FetchAPIOptions = {}
 ): Promise<any> {
   // Construct the URL with the base path and query parameters
-  const url = new URL(path, process.env.NEXT_PUBLIC_API_BASE_URL);
+  const url = new URL(path, getBaseURL());
 
   if (options.params && typeof options.params === 'object') {
     // Filter out null and empty values
