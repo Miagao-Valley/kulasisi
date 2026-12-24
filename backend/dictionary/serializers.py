@@ -36,9 +36,8 @@ class WordSerializer(DynamicFieldsSerializer):
         help_text="The language code of the word.",
     )
     contributor = serializers.SlugRelatedField(
-        queryset=User.objects.all(),
         slug_field="username",
-        required=False,
+        read_only=True,
         help_text="The username of the contributor.",
     )
     contributor_reputation = serializers.SerializerMethodField(
@@ -161,9 +160,8 @@ class DefinitionSerializer(serializers.ModelSerializer):
         help_text="The language of the definition.",
     )
     contributor = serializers.SlugRelatedField(
-        queryset=User.objects.all(),
         slug_field="username",
-        required=False,
+        read_only=True,
         help_text="The username of the contributor.",
     )
     contributor_reputation = serializers.SerializerMethodField(

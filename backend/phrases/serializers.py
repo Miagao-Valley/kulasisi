@@ -26,9 +26,8 @@ class PhraseSerializer(serializers.ModelSerializer):
         help_text="The language code for the phrase.",
     )
     contributor = serializers.SlugRelatedField(
-        queryset=User.objects.all(),
         slug_field="username",
-        required=False,
+        read_only=True,
         help_text="The contributor's username.",
     )
     contributor_reputation = serializers.SerializerMethodField(
@@ -164,9 +163,8 @@ class TranslationSerializer(serializers.ModelSerializer):
         help_text="The language of the translation.",
     )
     contributor = serializers.SlugRelatedField(
-        queryset=User.objects.all(),
         slug_field="username",
-        required=False,
+        read_only=True,
         help_text="The contributor's username.",
     )
     contributor_reputation = serializers.SerializerMethodField(
