@@ -13,8 +13,7 @@ export interface Payload extends JWTPayload {
  */
 export interface AuthType {
   isAuthenticated: boolean;
-  id: number | null;
-  username: string;
+  user: User | null;
 }
 
 /**
