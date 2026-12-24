@@ -46,6 +46,9 @@ jobs:
       - name: Check for missing migrations
         run: poetry run python manage.py makemigrations --check --dry-run
       - name: Check that schema.yaml is up to date
+        env:
+          # Number limits depend on the database, and the file is made with SQLite
+          DATABASE_URL: ""
         run: |
           poetry run python manage.py spectacular --file schema.yaml
           git diff --exit-code schema.yaml
