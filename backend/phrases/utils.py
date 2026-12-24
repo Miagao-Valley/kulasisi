@@ -80,7 +80,7 @@ def process_phrasebook_json(data: str, contributor: User):
         for translation_entry in translation_entries:
             translation_text = translation_entry.get("content", "").strip()
             translation_lang = Language.objects.filter(
-                code=entry.get("lang", "").strip()
+                code=translation_entry.get("lang", "").strip()
             ).first()
             translation_source_title = translation_entry.get(
                 "source_title", source_title
