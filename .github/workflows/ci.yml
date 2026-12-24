@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services: &services
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-retries 20
+    env:
+      DEBUG: "True"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install poetry==2.2.0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: poetry
+          cache-dependency-path: backend/poetry.lock
+      - run: poetry install
+      - name: Check for problems
+        run: poetry run python manage.py check
+      - name: Check for missing migrations
+        run: poetry run python manage.py makemigrations --check --dry-run
+      - name: Check that schema.yaml is up to date
+        env:
+          # Number limits depend on the database, and the file is made with SQLite
+          DATABASE_URL: ""
+        run: |
+          poetry run python manage.py spectacular --file schema.yaml
+          git diff --exit-code schema.yaml
+      - name: Test
+        run: poetry run python manage.py test
+
+  backend-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: *services
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t backend backend
+      - name: Start it like in production
+        run: |
+          docker run -d --name backend --network host \
+            -e DJANGO_ENV=production \
+            -e PORT=8000 \
+            -e SECRET_KEY=only-for-ci \
+            -e ALLOWED_HOSTS=localhost \
+            -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres \
+            backend
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 \
+            --retry-all-errors http://localhost:8000/languages/
+      - name: Show logs
+        if: always()
+        run: docker logs backend
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_BASE_URL: http://localhost:3000
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Check types
+        run: npx tsc --noEmit
