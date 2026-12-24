@@ -3,10 +3,8 @@
 import 'server-only';
 
 import { cookies } from 'next/headers';
+import { tokenName, tokenRefreshName } from './tokenCookies';
 import { ResponseCookies } from 'next/dist/compiled/@edge-runtime/cookies';
-
-const tokenName = 'auth-token';
-const tokenRefreshName = 'auth-refresh-token';
 
 export async function deleteTokens(
   type: string = ''
