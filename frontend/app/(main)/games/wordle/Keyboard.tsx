@@ -4,6 +4,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { useWordleContext } from './WordleContext';
 import { GuessStatus } from './WordleContext';
+import { LetterStatus } from '@/types/games';
 import { Button } from '@/components/ui/button';
 import { CornerDownLeftIcon, DeleteIcon } from 'lucide-react';
 
@@ -69,7 +70,7 @@ export function Key({
   keyValue: string;
   onClick: () => void;
 }) {
-  const { guesses, currentGuessIdx, solution } = useWordleContext();
+  const { guesses, currentGuessIdx, guessStatuses } = useWordleContext();
 
   return (
     <Button
@@ -82,7 +83,7 @@ export function Key({
           status: getGuessStatus(
             keyValue,
             guesses.slice(0, currentGuessIdx),
-            solution
+            guessStatuses
           ),
         })
       )}
@@ -99,31 +100,21 @@ export function Key({
   );
 }
 
+/**
+ * Returns the best status of a letter among the submitted guesses.
+ */
 function getGuessStatus(
   letter: string,
   guessed: string[],
-  solution: string
+  guessStatuses: LetterStatus[][]
 ): GuessStatus {
-  if (!/^[A-Z]$/.test(letter)) return 'empty';
-  if (guessed.length === 0) return 'empty';
+  const statuses = guessed.flatMap((guess, row) =>
+    (guessStatuses[row] ?? []).filter((_, i) => guess[i] === letter)
+  );
 
-  let guessStatus: GuessStatus = 'empty';
-
-  for (const guess of guessed) {
-    if (guess.includes(letter)) {
-      guessStatus = 'absent';
-
-      if (solution.includes(letter)) {
-        guessStatus = 'present';
-
-        for (let i = 0; i < guess.length; i++) {
-          if (guess[i] === letter && solution[i] === letter) {
-            return 'correct';
-          }
-        }
-      }
-    }
-  }
-
-  return guessStatus;
+  return (
+    (['correct', 'present', 'absent'] as const).find((status) =>
+      statuses.includes(status)
+    ) ?? 'empty'
+  );
 }

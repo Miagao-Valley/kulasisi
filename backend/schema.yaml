@@ -3540,8 +3540,22 @@ components:
           minimum: 1
         solution:
           type: string
-          maxLength: 7
+          nullable: true
+          readOnly: true
+          description: The solution, once the game is over.
         guesses: {}
+        guess_statuses:
+          type: array
+          items:
+            type: array
+            items:
+              enum:
+              - correct
+              - present
+              - absent
+              type: string
+          readOnly: true
+          description: The status of each letter of each guess.
         game_status:
           $ref: '#/components/schemas/GameStatusEnum'
         date_start:
@@ -3555,6 +3569,7 @@ components:
       required:
       - date_end
       - date_start
+      - guess_statuses
       - id
       - lang
       - player

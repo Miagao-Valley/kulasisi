@@ -1,3 +1,5 @@
+from typing import Literal
+
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from .models import WordleGame
@@ -14,6 +16,13 @@ class WordleGameSerializer(serializers.ModelSerializer):
         queryset=User.objects.all(), slug_field="username"
     )
 
+    solution = serializers.SerializerMethodField(
+        help_text="The solution, once the game is over."
+    )
+    guess_statuses = serializers.SerializerMethodField(
+        help_text="The status of each letter of each guess."
+    )
+
     class Meta:
         model = WordleGame
         fields = [
@@ -24,10 +33,19 @@ class WordleGameSerializer(serializers.ModelSerializer):
             "max_guesses",
             "solution",
             "guesses",
+            "guess_statuses",
             "game_status",
             "date_start",
             "date_end",
         ]
+
+    def get_solution(self, obj: WordleGame) -> str | None:
+        return None if obj.game_status == "playing" else obj.solution
+
+    def get_guess_statuses(
+        self, obj: WordleGame
+    ) -> list[list[Literal["correct", "present", "absent"]]]:
+        return [obj.get_letter_statuses(guess) for guess in obj.guesses]
 
 
 class WordleGuessSerializer(serializers.Serializer):

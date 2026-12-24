@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -21,26 +20,20 @@ export function LangSelectWrapper({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [selectedLang, setSelectedLang] = useState(
-    isAuthenticated ? currentSelectedLang : DEFAULT_LANG
-  );
-
-  useEffect(() => {
-    const currentSearchParams = new URLSearchParams(
-      Array.from(searchParams.entries())
-    );
-    if (selectedLang) {
-      currentSearchParams.set('lang', selectedLang);
+  const handleChange = (lang: string) => {
+    const params = new URLSearchParams(searchParams);
+    if (lang) {
+      params.set('lang', lang);
     } else {
-      currentSearchParams.delete('lang');
+      params.delete('lang');
     }
-    router.push(`?${currentSearchParams.toString()}`);
-  }, [selectedLang, searchParams, router]);
+    router.push(`?${params.toString()}`);
+  };
 
   return (
     <LangSelect
-      selectedLang={selectedLang}
-      setSelectedLang={(lang) => setSelectedLang(lang)}
+      selectedLang={isAuthenticated ? currentSelectedLang : DEFAULT_LANG}
+      setSelectedLang={handleChange}
       className={cn(className)}
       disabled={!isAuthenticated}
       onClick={() => {
