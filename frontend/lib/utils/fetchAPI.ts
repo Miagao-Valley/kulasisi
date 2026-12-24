@@ -105,11 +105,12 @@ export async function baseFetchAPI(
 
   // Handle errors
   if (!response.ok) {
-    let errorDetails;
+    // The body can only be read once
+    let errorDetails = await response.text();
     try {
-      errorDetails = await response.json();
+      errorDetails = JSON.parse(errorDetails);
     } catch {
-      errorDetails = await response.text();
+      // Not JSON, so keep the text
     }
     throw new FetchError(
       `${response.status} error while fetching ${path}: ${errorDetails}`,

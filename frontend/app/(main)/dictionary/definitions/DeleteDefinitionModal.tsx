@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { deleteDefinition } from '@/lib/definitions/deleteDefinition';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { toast } from 'sonner';
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function DeleteDefinitionModal({ wordLang, word, id }: Props) {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
   return (
@@ -40,8 +42,13 @@ export function DeleteDefinitionModal({ wordLang, word, id }: Props) {
             e.preventDefault();
             setIsLoading(true);
             try {
-              await deleteDefinition(wordLang, word, id);
+              const { error } = await deleteDefinition(wordLang, word, id);
+              if (error) {
+                toast.error(error.detail ?? 'Failed to delete the definition');
+                return;
+              }
               toast.success('Definition deleted');
+              router.push(`/dictionary/${wordLang}/${word}/`);
             } catch (error) {
               console.error(error);
               toast.error('Failed to delete the definition');

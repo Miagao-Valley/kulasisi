@@ -1,6 +1,7 @@
 import React from 'react';
 import { Metadata } from 'next';
 import { getWord } from '@/lib/words/getWord';
+import { orNotFound } from '@/lib/utils/orNotFound';
 import { WordCard } from '../../WordCard';
 import { DefinitionsSection } from '../../definitions/DefinitionsSection';
 import {
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedParams = await params;
   const { lang, word: word_param } = resolvedParams;
 
-  const word = await getWord(lang, word_param);
+  const word = await orNotFound(getWord(lang, word_param));
 
   return {
     title: `${word.word} | ${word.lang.toUpperCase()} Dictionary`,
@@ -35,7 +36,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PostPage({ params, searchParams }: Props) {
   const resolvedSearchParams = await searchParams;
   const resolvedParams = await params;
-  const word = await getWord(resolvedParams.lang, resolvedParams.word);
+  const word = await orNotFound(
+    getWord(resolvedParams.lang, resolvedParams.word)
+  );
 
   return (
     <>

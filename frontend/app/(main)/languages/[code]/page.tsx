@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { Metadata } from 'next';
 import { getLang } from '@/lib/langs/getLang';
+import { orNotFound } from '@/lib/utils/orNotFound';
 import { Overview } from './Overview';
 import { StatsTab } from './StatsTab';
 import {
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedParams = await params;
   const { code } = resolvedParams;
 
-  const lang = await getLang(code);
+  const lang = await orNotFound(getLang(code));
 
   return {
     title: `${lang.name} | Language`,
@@ -48,7 +49,7 @@ export default async function LanguagePage({ params }: Props) {
   const resolvedParams = await params;
   const { code } = resolvedParams;
 
-  const lang = await getLang(code);
+  const lang = await orNotFound(getLang(code));
 
   return (
     <>

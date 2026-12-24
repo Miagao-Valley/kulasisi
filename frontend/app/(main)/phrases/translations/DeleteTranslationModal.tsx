@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { deleteTranslation } from '@/lib/translations/deleteTranslation';
 import { LoadingButton } from '@/components/ui/loading-button';
 import { toast } from 'sonner';
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function DeleteTranslationModal({ phraseId, id }: Props) {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
   return (
@@ -39,8 +41,13 @@ export function DeleteTranslationModal({ phraseId, id }: Props) {
             e.preventDefault();
             setIsLoading(true);
             try {
-              await deleteTranslation(phraseId, id);
+              const { error } = await deleteTranslation(phraseId, id);
+              if (error) {
+                toast.error(error.detail ?? 'Failed to delete the translation');
+                return;
+              }
               toast.success('Translation deleted');
+              router.push(`/phrases/${phraseId}/`);
             } catch (error) {
               console.error(error);
               toast.error('Failed to delete the translation');
