@@ -116,10 +116,14 @@ class UserSerializer(serializers.ModelSerializer):
             )
         return value
 
-    def validate(self, data):
-        language_proficiencies_data = data.pop("language_proficiencies", [])
+    def validate_language_proficiencies(self, value):
+        codes = [item["lang"].code for item in value if item.get("lang")]
+        if len(codes) != len(set(codes)):
+            raise serializers.ValidationError("Each language can only be added once.")
+        return value
 
-        user = User(**data)
+    def validate(self, data):
+        user = User(**{k: v for k, v in data.items() if k != "language_proficiencies"})
         password = data.get("password")
         errors = {}
 
@@ -132,53 +136,46 @@ class UserSerializer(serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
 
-        data["language_proficiencies"] = language_proficiencies_data
-
         return data
 
+    @transaction.atomic
     def create(self, validated_data):
         language_proficiencies_data = validated_data.pop("language_proficiencies", [])
 
         user = User.objects.create_user(**validated_data)
-
-        for proficiency_data in language_proficiencies_data:
-            lang = proficiency_data.get("lang")
-
-            if lang:
-                LanguageProficiency.objects.create(
-                    user=user,
-                    lang=lang,
-                    level=proficiency_data.get("level"),
-                )
+        self.save_languages(user, language_proficiencies_data)
 
         return user
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         # Make 'email' and 'phone_number' fields immutable
         validated_data.pop("email", None)
         validated_data.pop("phone_number", None)
 
-        language_proficiencies_data = validated_data.pop("language_proficiencies", [])
+        language_proficiencies_data = validated_data.pop("language_proficiencies", None)
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
         instance.save()
 
-        if language_proficiencies_data:
-            with transaction.atomic():
-                instance.language_proficiencies.all().delete()
-
-                for proficiency_data in language_proficiencies_data:
-                    lang = proficiency_data.get("lang")
-                    if lang:
-                        LanguageProficiency.objects.create(
-                            user=instance,
-                            lang=lang,
-                            level=proficiency_data.get("level"),
-                        )
+        # An empty list clears the languages, a missing one keeps them.
+        if language_proficiencies_data is not None:
+            instance.language_proficiencies.all().delete()
+            self.save_languages(instance, language_proficiencies_data)
 
         return instance
+
+    def save_languages(self, user, language_proficiencies_data):
+        for proficiency_data in language_proficiencies_data:
+            lang = proficiency_data.get("lang")
+            if lang:
+                LanguageProficiency.objects.create(
+                    user=user,
+                    lang=lang,
+                    level=proficiency_data.get("level"),
+                )
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
