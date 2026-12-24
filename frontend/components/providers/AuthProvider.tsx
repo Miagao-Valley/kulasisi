@@ -10,7 +10,6 @@ import {
 } from 'react';
 import { User } from '@/types/users';
 import { getAuth } from '@/lib/auth/getAuth';
-import { getUser } from '@/lib/users/getUser';
 
 export interface AuthContextType {
   isAuthenticated: boolean;
@@ -35,19 +34,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * Fetches the authentication data from the server and updates the context.
    */
   const updateAuth = useCallback(async () => {
-    const authData = await getAuth();
-    if (typeof authData?.isAuthenticated === 'boolean' && authData?.username) {
-      const userData = await getUser(authData.username).catch(() => null);
-      // If the user can't be loaded, keep the current state. The session is valid.
-      if (userData) {
-        setIsAuthenticated(true);
-        setUser(userData);
-      }
+    const { isAuthenticated, user } = await getAuth();
+
+    // If the user can't be loaded, keep the current state. The session may be valid.
+    if (isAuthenticated && !user) {
       return;
     }
 
-    setIsAuthenticated(false);
-    setUser(null);
+    setIsAuthenticated(isAuthenticated);
+    setUser(user);
   }, []);
 
   // Show the auth state from localStorage if available, then check it with the server

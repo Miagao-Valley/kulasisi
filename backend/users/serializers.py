@@ -2,7 +2,13 @@ from django.contrib.auth import authenticate, password_validation as validators
 from django.core import exceptions
 from django.db import transaction
 from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenRefreshSerializer,
+)
+from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.utils import get_md5_hash_password
 from .models import User
 from .stats import user_stats
 from languages.models import LanguageProficiency
@@ -272,3 +278,21 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         token = super().get_token(user)
         token["username"] = user.username
         return token
+
+
+class CustomTokenRefreshSerializer(TokenRefreshSerializer):
+    def validate(self, attrs):
+        # Simple JWT only checks for password changes on access tokens.
+        refresh = self.token_class(attrs["refresh"])
+        user = User.objects.filter(pk=refresh[api_settings.USER_ID_CLAIM]).first()
+
+        if user is None:
+            raise AuthenticationFailed("User not found.", code="user_not_found")
+
+        password_hash = refresh.get(api_settings.REVOKE_TOKEN_CLAIM)
+        if password_hash != get_md5_hash_password(user.password):
+            raise AuthenticationFailed(
+                "The user's password has been changed.", code="password_changed"
+            )
+
+        return super().validate(attrs)

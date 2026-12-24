@@ -18,6 +18,7 @@ from .serializers import (
     ChangeEmailSerializer,
     ChangePhoneNumberSerializer,
     ChangePasswordSerializer,
+    CustomTokenObtainPairSerializer,
     DeleteUserSerializer,
 )
 
@@ -149,8 +150,16 @@ class ChangePasswordView(generics.GenericAPIView):
 
         update_session_auth_hash(request, user)
 
+        # Existing tokens stop working, so this session needs new ones.
+        refresh = CustomTokenObtainPairSerializer.get_token(user)
+
         return Response(
-            {"detail": "Password changed successfully."}, status=status.HTTP_200_OK
+            {
+                "detail": "Password changed successfully.",
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+            },
+            status=status.HTTP_200_OK,
         )
 
 

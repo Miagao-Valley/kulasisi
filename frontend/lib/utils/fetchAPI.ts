@@ -4,6 +4,7 @@ import { tryCatch, Result } from '@/lib/utils/try-catch';
 
 interface FetchAPIOptions extends RequestInit {
   authorized?: boolean;
+  anonymousFallback?: boolean;
   params?: Record<string, any>;
 }
 
@@ -15,6 +16,7 @@ interface FetchAPIOptions extends RequestInit {
  * @param path - The path to fetch.
  * @param [options={}] - Additional settings for the request.
  *   @param [options.authorized] - If true, includes an Authorization header with a bearer token.
+ *   @param [options.anonymousFallback] - If the API rejects the token of a GET request, retry without it. True by default.
  *   @param [options.params] - An object containing query parameters to be appended to the URL.
  * @returns A promise that resolves to a result object:
  *   - On success: `{ data: any, error: null }`
@@ -72,6 +74,9 @@ export async function baseFetchAPI(
     headers.set('Content-Type', 'application/json');
   }
 
+  const { anonymousFallback = true } = options;
+  const isRead = !options.method || options.method === 'GET';
+
   // Add the authorization header if necessary
   if (options.authorized) {
     const token = await getToken();
@@ -82,9 +87,21 @@ export async function baseFetchAPI(
 
   options.headers = headers;
   delete options.authorized;
+  delete options.anonymousFallback;
 
   // Make the request
-  const response = await fetch(url.href, options);
+  let response = await fetch(url.href, options);
+
+  // Public data should still load if the session is no longer accepted
+  if (
+    response.status === 401 &&
+    isRead &&
+    anonymousFallback &&
+    headers.has('Authorization')
+  ) {
+    headers.delete('Authorization');
+    response = await fetch(url.href, options);
+  }
 
   // Handle errors
   if (!response.ok) {
