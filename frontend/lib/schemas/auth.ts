@@ -41,16 +41,16 @@ export const registerSchema = z.object({
     .optional(),
   first_name: z.string().min(1, 'First name is required'),
   last_name: z.string().min(1, 'Last name is required'),
-  date_of_birth: z.date(),
+  date_of_birth: z.date({ error: 'Date of birth is required' }),
   location: z.string().min(1, 'Location is required'),
   gender: z.nativeEnum(Gender, {
-    errorMap: () => ({ message: 'Invalid gender selection' }),
+    error: 'Invalid gender selection',
   }),
   language_proficiencies: z.array(
     z.object({
       lang: z.string(),
       level: z.nativeEnum(LangProficiencyLevel, {
-        errorMap: () => ({ message: 'Invalid level' }),
+        error: 'Invalid level',
       }),
     })
   ),

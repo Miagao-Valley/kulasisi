@@ -5,10 +5,10 @@ import { LangProficiencyLevel } from '@/types/languages';
 export const updateUserSchema = z.object({
   first_name: z.string().min(1, 'First name is required'),
   last_name: z.string().min(1, 'Last name is required'),
-  date_of_birth: z.date(),
+  date_of_birth: z.date({ error: 'Date of birth is required' }),
   location: z.string().min(1, 'Location name is required'),
   gender: z.nativeEnum(Gender, {
-    errorMap: () => ({ message: 'Invalid gender selection' }),
+    error: 'Invalid gender selection',
   }),
   bio: z.string().optional(),
   website: z.string().url().optional().or(z.literal('')),
@@ -21,7 +21,7 @@ export const langProficienciesSchema = z.object({
     z.object({
       lang: z.string(),
       level: z.nativeEnum(LangProficiencyLevel, {
-        errorMap: () => ({ message: 'Invalid level' }),
+        error: 'Invalid level',
       }),
     })
   ),
