@@ -43,7 +43,25 @@ DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
 if not DEBUG and SECRET_KEY == INSECURE_SECRET_KEY:
     raise ImproperlyConfigured("SECRET_KEY must be set when DEBUG is off.")
 
-ALLOWED_HOSTS = ["*"]
+
+def env_list(name: str, default: str = "") -> list[str]:
+    """Reads a comma-separated environment variable."""
+    values = os.environ.get(name) or default
+    return [value.strip() for value in values.split(",") if value.strip()]
+
+
+if DEBUG:
+    ALLOWED_HOSTS = ["*"]
+else:
+    ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "kulasisi.onrender.com")
+    # Set by Render
+    ALLOWED_HOSTS += env_list("RENDER_EXTERNAL_HOSTNAME")
+
+# HTTPS only, except in development
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+# Browsers remember this, so increase it only once it's known to work
+SECURE_HSTS_SECONDS = 0 if DEBUG else 60 * 60
 
 
 # Application definition
@@ -72,6 +90,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -79,7 +98,6 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "corsheaders.middleware.CorsMiddleware",
     "simple_history.middleware.HistoryRequestMiddleware",
 ]
 
@@ -196,8 +214,16 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Cross-Origin Resource Sharing (CORS)
 # https://pypi.org/project/django-cors-headers/
-CORS_ALLOW_ALL_ORIGINS = True
-CORS_ALLOWS_CREDENTIALS = True
+if DEBUG:
+    CORS_ALLOW_ALL_ORIGINS = True
+else:
+    CORS_ALLOWED_ORIGINS = env_list(
+        "CORS_ALLOWED_ORIGINS", "https://kulasisi.andrianllmm.dev"
+    )
+    # Vercel previews
+    CORS_ALLOWED_ORIGIN_REGEXES = [
+        r"^https://kulasisi-[a-z0-9-]+-andrianllmm\.vercel\.app$"
+    ]
 
 
 # Rest Framework
