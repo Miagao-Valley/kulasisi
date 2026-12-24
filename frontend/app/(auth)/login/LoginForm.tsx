@@ -7,6 +7,7 @@ import { useAuth } from '@/components/providers/AuthProvider';
 import { login } from '@/lib/auth/login';
 import { useForm } from 'react-hook-form';
 import { setFormErrors } from '@/lib/utils/setFormErrors';
+import { getSafePath } from '@/lib/utils/getSafePath';
 import { loginSchema, LoginSchema } from '@/lib/schemas/auth';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -26,7 +27,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const auth = useAuth();
 
-  const next = searchParams.get('next');
+  const next = getSafePath(searchParams.get('next'));
 
   const form = useForm<LoginSchema>({
     resolver: zodResolver(loginSchema),
@@ -42,7 +43,7 @@ export function LoginForm() {
       setFormErrors(error, form.setError);
     } else {
       auth.updateAuth();
-      router.push(next || '/');
+      router.push(next);
     }
     return { data, error };
   }
