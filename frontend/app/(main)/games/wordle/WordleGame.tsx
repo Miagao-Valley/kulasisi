@@ -28,7 +28,7 @@ export function WordleGame() {
       {loading ? (
         <Spinner />
       ) : error ? (
-        <div className="text-center">{error.message}</div>
+        <div className="text-center">{error.message ?? error.detail}</div>
       ) : (
         <div className="flex flex-col gap-4 justify-center items-center">
           <GameEndModal />

@@ -7,6 +7,9 @@ from dictionary.models import Word
 
 User = get_user_model()
 
+MIN_WORD_LENGTH = 3
+MAX_WORD_LENGTH = 7
+
 
 class WordleGame(models.Model):
     GAME_STATUS_CHOICES = [
@@ -22,7 +25,11 @@ class WordleGame(models.Model):
         Language, on_delete=models.CASCADE, related_name="wordle_games"
     )
     word_length = models.IntegerField(
-        default=5, validators=[MinValueValidator(3), MaxValueValidator(7)]
+        default=5,
+        validators=[
+            MinValueValidator(MIN_WORD_LENGTH),
+            MaxValueValidator(MAX_WORD_LENGTH),
+        ],
     )
     max_guesses = models.IntegerField(
         default=6, validators=[MinValueValidator(1), MaxValueValidator(10)]

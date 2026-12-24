@@ -9,7 +9,7 @@ from languages.models import Language
 from django.contrib.auth import get_user_model
 import random
 
-from .models import WordleGame
+from .models import MAX_WORD_LENGTH, MIN_WORD_LENGTH, WordleGame
 from .serializers import (
     WordleGameSerializer,
     WordleGuessSerializer,
@@ -20,17 +20,15 @@ User = get_user_model()
 
 
 def get_random_solution(lang, word_length):
+    """Picks a word that can be typed on the game's keyboard, or None if there is none."""
     words = (
-        Word.objects.filter(lang=lang)
+        Word.objects.filter(lang=lang, word__iregex=r"^[a-z]+$")
         .annotate(word_len=Length("word"))
         .filter(word_len=word_length)
+        .values_list("word", flat=True)
     )
 
-    if not words:
-        raise ValueError("No words found for this language and word length.")
-
-    solution = random.choice(words).word
-    return solution.upper()
+    return random.choice(words).upper() if words else None
 
 
 class WordleGameView(GenericAPIView):
@@ -44,17 +42,36 @@ class WordleGameView(GenericAPIView):
     def get(self, request, lang_code, word_length):
         lang = get_object_or_404(Language, code=lang_code)
 
-        game, created = WordleGame.objects.get_or_create(
+        if not MIN_WORD_LENGTH <= word_length <= MAX_WORD_LENGTH:
+            return Response(
+                {
+                    "message": f"Words must have {MIN_WORD_LENGTH} to {MAX_WORD_LENGTH} letters."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        game = WordleGame.objects.filter(
             player=request.user,
             lang=lang,
             word_length=word_length,
             game_status="playing",
-            defaults={},
-        )
+        ).first()
 
-        if created:
-            game.solution = get_random_solution(lang, word_length)
-            game.save()
+        if game is None:
+            solution = get_random_solution(lang, word_length)
+            if solution is None:
+                return Response(
+                    {
+                        "message": f"There are no {word_length}-letter words in {lang.name} yet. Try another length or language."
+                    },
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            game = WordleGame.objects.create(
+                player=request.user,
+                lang=lang,
+                word_length=word_length,
+                solution=solution,
+            )
 
         serializer = self.get_serializer(game)
         return Response(serializer.data)
