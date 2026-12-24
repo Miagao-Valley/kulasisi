@@ -2,9 +2,9 @@ import argparse
 import logging
 import nltk
 import os
-import pkg_resources
 import re
 import string
+from importlib.resources import files
 from nltk.tokenize import word_tokenize, sent_tokenize
 from symspellpy import SymSpell, Verbosity
 from tabulate import tabulate
@@ -220,8 +220,8 @@ def get_spellchecker(lang: str) -> SymSpell:
     if not os.path.exists(filepath):
         logger.warning(f"File does not exist: {filepath}")
         if lang == "eng":
-            filepath = pkg_resources.resource_filename(
-                "symspellpy", "frequency_dictionary_en_82_765.txt"
+            filepath = str(
+                files("symspellpy").joinpath("frequency_dictionary_en_82_765.txt")
             )
             logger.info(f"Defaulting to: {filepath}")
         else:
