@@ -13,6 +13,7 @@ This guide provides the steps to set up the project.
   - [Set Up](#set-up)
     - [Option 1: Using Make (Recommended)](#option-1-using-make-recommended)
     - [Option 2: Using Docker Compose](#option-2-using-docker-compose)
+    - [Create an Admin and Load Initial Data](#create-an-admin-and-load-initial-data)
   - [Usage](#usage)
 - [Option 2: Using Manual Setup](#option-2-using-manual-setup)
   - [Prerequisites](#prerequisites-1)
@@ -38,6 +39,8 @@ git clone git@github.com:<your-username>/kulasisi.git
 ```
 
 ## Environment Variables
+
+These are only needed for the [manual setup](#option-2-using-manual-setup). With Docker, they are set in [docker-compose.yml](docker-compose.yml).
 
 Copy the example `.env` files and replace with your own values.
 Make sure to replace `SECRET_KEY` with a secure key that is the same for both backend and frontend.
@@ -77,6 +80,20 @@ docker-compose build
 docker-compose up -d
 ```
 
+#### Create an Admin and Load Initial Data
+
+With the services running:
+
+```sh
+# Create an admin account
+make createsuperuser
+
+# Load languages, categories, and parts of speech
+make loaddata
+```
+
+Without Make, see the commands under these names in the [Makefile](Makefile).
+
 ### Usage
 
 Services will be available at:
@@ -84,7 +101,6 @@ Services will be available at:
 - **Frontend**: http://localhost:3000
 - **Backend API**: http://localhost:8000
 - **Django Admin**: http://localhost:8000/admin
-  - Default credentials: `admin` / `admin123`
 - **PostgreSQL**: localhost:5432
 
 See [Makefile](Makefile) or run `make help` for a list of available commands.

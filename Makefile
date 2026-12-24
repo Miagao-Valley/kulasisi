@@ -84,17 +84,13 @@ wait: ## Wait for DB and backend to be healthy
 	@echo "Services are ready!"
 
 # First-time setup
-install: ## First time setup - create .env, build, start services, wait for readiness
+install: ## First time setup - build, start services, wait for readiness
 	@echo "Setting up Kulasisi development environment..."
-	@if [ ! -f .env ]; then \
-		echo "Creating .env file from .env.example..."; \
-		cp .env.example .env; \
-		echo "Please edit .env file with your configuration"; \
-	fi
 	$(MAKE) build
 	$(MAKE) up
 	$(MAKE) wait
 	@echo "Setup complete! Access the application at:"
 	@echo "  Frontend: http://localhost:3000"
 	@echo "  Backend: http://localhost:8000"
-	@echo "  Admin: http://localhost:8000/admin (admin/admin123)"
+	@echo "  Admin: http://localhost:8000/admin"
+	@echo "Next, run 'make createsuperuser' and 'make loaddata'."
