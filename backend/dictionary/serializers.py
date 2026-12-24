@@ -216,18 +216,11 @@ class DefinitionSerializer(EntrySerializerMixin, serializers.ModelSerializer):
         ]
 
     def to_internal_value(self, data):
+        data = data.copy()
         lang_code = data.get("lang", self.instance.lang.code if self.instance else None)
 
         word_data = data.pop("word", None)
-
-        synonyms = list(set(data.pop("synonyms", [])))
-        antonyms = list(set(data.pop("antonyms", [])))
-
-        overlapping_words = set(synonyms) & set(antonyms)
-        if overlapping_words:
-            raise ValueError(
-                f"The following words cannot be both synonyms and antonyms: {', '.join(overlapping_words)}"
-            )
+        related_words = self.pop_related_words(data)
 
         processed_data = super().to_internal_value(data)
 
@@ -237,19 +230,48 @@ class DefinitionSerializer(EntrySerializerMixin, serializers.ModelSerializer):
             )
             processed_data["word"] = word_object
 
-        synonym_objects = [
-            get_object_or_404(Word, word=synonym, lang__code=lang_code)
-            for synonym in synonyms
-        ]
-        antonym_objects = [
-            get_object_or_404(Word, word=antonym, lang__code=lang_code)
-            for antonym in antonyms
-        ]
-
-        processed_data["synonyms"] = synonym_objects
-        processed_data["antonyms"] = antonym_objects
+        for field, words in related_words.items():
+            processed_data[field] = [
+                get_object_or_404(Word, word=word, lang__code=lang_code)
+                for word in words
+            ]
 
         return processed_data
+
+    def pop_related_words(self, data):
+        """Takes the synonyms and antonyms out of the data. Missing ones are left out."""
+        related_words = {}
+        for field in ("synonyms", "antonyms"):
+            if field not in data:
+                continue
+            words = data.pop(field)
+            if not isinstance(words, list) or not all(
+                isinstance(word, str) for word in words
+            ):
+                raise serializers.ValidationError({field: ["Must be a list of words."]})
+            related_words[field] = set(words)
+
+        def saved_words(field):
+            if not self.instance:
+                return set()
+            return set(getattr(self.instance, field).values_list("word", flat=True))
+
+        # Compare with the saved words for a field that isn't being changed.
+        synonyms, antonyms = (
+            related_words.get(field, saved_words(field))
+            for field in ("synonyms", "antonyms")
+        )
+        overlap = synonyms & antonyms
+        if overlap:
+            raise serializers.ValidationError(
+                {
+                    "non_field_errors": [
+                        f"These words can't be both synonyms and antonyms: {', '.join(sorted(overlap))}"
+                    ]
+                }
+            )
+
+        return related_words
 
     def update(self, instance, validated_data):
         # Make 'lang' and 'word' fields immutable
