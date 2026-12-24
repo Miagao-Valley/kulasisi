@@ -43,6 +43,17 @@ class WordleGame(models.Model):
         self.guesses = [guess.upper() for guess in self.guesses]
         super().save(*args, **kwargs)
 
+    def get_letter_statuses(self, guess: str) -> list[str]:
+        """Returns whether each letter is correct, present elsewhere, or absent."""
+        return [
+            (
+                "correct"
+                if letter == self.solution[i]
+                else "present" if letter in self.solution else "absent"
+            )
+            for i, letter in enumerate(guess)
+        ]
+
     def make_guess(self, guess: str):
         guess = guess.upper()
 

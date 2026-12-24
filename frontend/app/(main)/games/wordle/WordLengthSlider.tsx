@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useDebounce } from 'use-debounce';
+import { useDebouncedCallback } from 'use-debounce';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { Slider } from '@/components/ui/slider';
@@ -22,22 +22,19 @@ export function WordLengthSlider({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [length, setLength] = useState(
-    isAuthenticated ? currentLength : DEFAULT_WORD_LENGTH
-  );
-  const [debouncedLength] = useDebounce(length, 300);
+  const [selectedLength, setSelectedLength] = useState(currentLength);
+  const length = isAuthenticated ? selectedLength : DEFAULT_WORD_LENGTH;
 
-  useEffect(() => {
-    const currentSearchParams = new URLSearchParams(
-      Array.from(searchParams.entries())
-    );
-    if (debouncedLength) {
-      currentSearchParams.set('len', debouncedLength.toString());
-    } else {
-      currentSearchParams.delete('len');
-    }
-    router.push(`?${currentSearchParams.toString()}`);
-  }, [debouncedLength, searchParams, router]);
+  const updateUrl = useDebouncedCallback((value: number) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('len', value.toString());
+    router.push(`?${params.toString()}`);
+  }, 300);
+
+  const handleChange = ([value]: number[]) => {
+    setSelectedLength(value);
+    updateUrl(value);
+  };
 
   return (
     <div
@@ -47,8 +44,8 @@ export function WordLengthSlider({
     >
       <span className="text-xs">{length} letters</span>
       <Slider
-        defaultValue={[length]}
-        onValueChange={(value: number[]) => setLength(value[0])}
+        value={[length]}
+        onValueChange={handleChange}
         max={7}
         min={3}
         step={1}

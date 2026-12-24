@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { toast } from 'sonner';
-import { WordleGameStatus } from '@/types/games';
+import { LetterStatus, WordleGameStatus } from '@/types/games';
 import { getWordleGame, submitWordleGuess } from '@/lib/games/wordle';
 
 export const DEFAULT_LANG = 'eng';
@@ -27,7 +27,17 @@ const fallbackSolutions = [
   'RAVEN',
 ];
 
-export type GuessStatus = 'correct' | 'present' | 'absent' | 'empty';
+export type GuessStatus = LetterStatus | 'empty';
+
+/**
+ * Checks a guess in games without an account, which are not on the server.
+ */
+function getLetterStatuses(guess: string, solution: string): LetterStatus[] {
+  return guess.split('').map((letter, i) => {
+    if (letter === solution[i]) return 'correct';
+    return solution.includes(letter) ? 'present' : 'absent';
+  });
+}
 
 interface WordleContextType {
   lang: string;
@@ -35,6 +45,7 @@ interface WordleContextType {
   maxGuesses: number;
   solution: string;
   guesses: string[];
+  guessStatuses: LetterStatus[][];
   currentGuessIdx: number;
   isLastGuessValid: boolean;
   addLetter: (letter: string) => void;
@@ -62,40 +73,39 @@ export const WordleProvider = ({
   const auth = useAuth();
 
   const maxGuesses = DEFAULT_MAX_GUESSES;
-  const [lang, setLang] = useState(
-    auth.isAuthenticated ? langParam : DEFAULT_LANG
-  );
-  const [wordLength, setWordLength] = useState(
-    auth.isAuthenticated ? wordLengthProp : DEFAULT_WORD_LENGTH
-  );
+  // Games without an account always use the defaults
+  const lang = auth.isAuthenticated ? langParam : DEFAULT_LANG;
+  const wordLength = auth.isAuthenticated
+    ? wordLengthProp
+    : DEFAULT_WORD_LENGTH;
 
   const [solution, setSolution] = useState('');
   const [guesses, setGuesses] = useState<string[]>(Array(maxGuesses).fill(''));
+  const [guessStatuses, setGuessStatuses] = useState<LetterStatus[][]>([]);
   const [currentGuessIdx, setCurrentGuessIdx] = useState<number>(0);
   const [isLastGuessValid, setIsLastGuessValid] = useState(false);
   const [gameStatus, setGameStatus] = useState<WordleGameStatus>(
     WordleGameStatus.Playing
   );
-  const [loading, setLoading] = useState(false);
+  const [fetching, setLoading] = useState(false);
+  const loading = fetching || auth.isLoading;
   const [error, setError] = useState<any>(null);
 
   // Cache to store invalid words
   const invalidWordsCache = useRef<Set<string>>(new Set());
 
-  useEffect(() => {
-    if (auth.isAuthenticated) setLang(langParam);
-  }, [langParam, auth.isAuthenticated]);
-
-  useEffect(() => {
-    if (auth.isAuthenticated) setWordLength(wordLengthProp);
-  }, [wordLengthProp, auth.isAuthenticated]);
+  // Counts fetches, so that only the latest one is used
+  const latestFetch = useRef(0);
 
   const fetchGameState = useCallback(async () => {
+    const fetchId = ++latestFetch.current;
+
     // Use fallback solution if user is not authenticated
     if (!auth.isAuthenticated) {
       const fallbackSolution =
         fallbackSolutions[Math.floor(Math.random() * fallbackSolutions.length)];
       setSolution(fallbackSolution.toUpperCase());
+      setLoading(false);
       return;
     }
 
@@ -104,6 +114,7 @@ export const WordleProvider = ({
       lang,
       wordLength
     );
+    if (fetchId !== latestFetch.current) return;
     if (err) {
       setError(err);
       setLoading(false);
@@ -114,7 +125,8 @@ export const WordleProvider = ({
       return;
     }
 
-    setSolution(fetchedGameState.solution);
+    setSolution(fetchedGameState.solution ?? '');
+    setGuessStatuses(fetchedGameState.guess_statuses ?? []);
 
     const guesses = fetchedGameState.guesses;
     const emptyGuesses = Array(maxGuesses - guesses.length).fill('');
@@ -123,23 +135,20 @@ export const WordleProvider = ({
 
     setGameStatus(fetchedGameState.game_status);
     setLoading(false);
-  }, [lang, wordLength, maxGuesses]);
+  }, [lang, wordLength, maxGuesses, auth.isAuthenticated]);
 
   const resetGame = useCallback(() => {
-    setLoading(true);
-
     setSolution('');
     setGuesses(Array(maxGuesses).fill(''));
+    setGuessStatuses([]);
     setCurrentGuessIdx(0);
     setGameStatus(WordleGameStatus.Playing);
     setError(null);
 
     fetchGameState();
 
-    setLoading(false);
-
     invalidWordsCache.current.clear();
-  }, [maxGuesses, lang, wordLength]);
+  }, [maxGuesses, fetchGameState]);
 
   const addLetter = useCallback(
     (letter: string) => {
@@ -204,6 +213,10 @@ export const WordleProvider = ({
         newGuesses[currentGuessIdx] = currentGuess;
         return newGuesses;
       });
+      setGuessStatuses((prev) => [
+        ...prev,
+        getLetterStatuses(currentGuess, solution),
+      ]);
       setCurrentGuessIdx((prevIdx) => prevIdx + 1);
 
       if (currentGuess.toUpperCase() === solution.toUpperCase()) {
@@ -230,6 +243,9 @@ export const WordleProvider = ({
 
       const { game_status, guesses: updatedGuesses } = data.game;
 
+      setSolution(data.game.solution ?? '');
+      setGuessStatuses(data.game.guess_statuses ?? []);
+
       const emptyGuesses = Array(maxGuesses - updatedGuesses.length).fill('');
       setGuesses(updatedGuesses.concat(emptyGuesses));
       setCurrentGuessIdx(updatedGuesses.length);
@@ -248,34 +264,12 @@ export const WordleProvider = ({
     auth.isAuthenticated,
   ]);
 
-  // Get game state on mount
+  // Get the game once it's known who is playing, and when the settings change
   useEffect(() => {
-    if (solution.length === 0) {
-      fetchGameState();
-    }
-  }, []);
-
-  // Reset game on word length change
-  useEffect(() => {
-    const previousLength = parseInt(
-      localStorage.getItem('wordleWordLength') || '-1'
-    );
-
-    if (wordLength !== previousLength) {
+    if (!auth.isLoading) {
       resetGame();
-      localStorage.setItem('wordleWordLength', wordLength.toString());
     }
-  }, [wordLength]);
-
-  // Reset game on language change
-  useEffect(() => {
-    const previousLang = localStorage.getItem('wordleLang');
-
-    if (lang !== previousLang) {
-      resetGame();
-      localStorage.setItem('wordleLang', lang);
-    }
-  }, [lang]);
+  }, [auth.isLoading, resetGame]);
 
   // Handle key presses
   useEffect(() => {
@@ -306,6 +300,7 @@ export const WordleProvider = ({
         maxGuesses,
         solution,
         guesses,
+        guessStatuses,
         currentGuessIdx,
         isLastGuessValid,
         addLetter,

@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { useWordleContext } from './WordleContext';
-import { GuessStatus } from './WordleContext';
 
 interface BoardProps {
   className?: string;
@@ -58,7 +57,8 @@ export function Tile({
   idx: number;
   rowIdx: number;
 }) {
-  const { currentGuessIdx, isLastGuessValid, solution } = useWordleContext();
+  const { currentGuessIdx, isLastGuessValid, guessStatuses } =
+    useWordleContext();
 
   const [pop, setPop] = useState(false);
   const [shake, setShake] = useState(false);
@@ -105,22 +105,11 @@ export function Tile({
             status:
               rowIdx === currentGuessIdx
                 ? 'empty'
-                : getTileStatus(letter, idx, solution),
+                : (guessStatuses[rowIdx]?.[idx] ?? 'empty'),
           })
       )}
     >
       {letter || ' '}
     </div>
   );
-}
-
-function getTileStatus(
-  letter: string,
-  index: number,
-  solution: string
-): GuessStatus {
-  if (!letter.trim()) return 'empty';
-  if (solution[index] === letter) return 'correct';
-  if (solution.includes(letter)) return 'present';
-  return 'absent';
 }
