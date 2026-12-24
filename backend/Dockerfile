@@ -20,11 +20,14 @@ COPY pyproject.toml poetry.lock ./
 # Install dependencies
 RUN poetry install --no-root --only main
 
+# Download the data that the proofreader needs
+RUN python -m nltk.downloader -d /usr/local/share/nltk_data punkt punkt_tab
+
 # Copy project files
 COPY . .
 
-# Create directory for static files
-RUN mkdir -p /app/staticfiles
+# Collect static files (DEBUG only avoids needing a SECRET_KEY here)
+RUN DEBUG=True python manage.py collectstatic --noinput
 
 # Expose port
 EXPOSE 8000
